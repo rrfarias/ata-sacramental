@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ata da Reunião Sacramental</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Plano: folha de papel única (tema claro fixo), barras azul-marinho, rótulos laterais em castanho, como a ata impressa. */
+:root{color-scheme:light;--ink:#1c2740;--navy:#1f3a68;--rule:#3d4f73;--side:#8a3a2a;--paper:#fff;--desk:#e6e9ef;--head:#dfe3ea;--focus:#fff3c4;
+--font:"Barlow Semi Condensed","Arial Narrow",Arial,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--desk);color:var(--ink);font:500 14px/1.3 var(--font);padding:12px 16px 40px}
+input,button,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid #c98a00;outline-offset:1px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.bar-top{max-width:860px;margin:0 auto 10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bar-top label{font-weight:600}
+.bar-top select{flex:1 1 150px;min-width:0;max-width:220px;height:36px;padding:0 8px;border:1px solid var(--rule);border-radius:4px;background:#fff;font-size:16px}
+.btn{height:36px;padding:0 14px;border:1px solid var(--navy);border-radius:4px;background:var(--navy);color:#fff;font-weight:600;cursor:pointer}
+.btn.ghost{background:#fff;color:var(--navy)}
+.btn.warn{background:#9c2b1e;border-color:#9c2b1e;color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+#status{flex:1 1 100%;font-size:13px;color:#4a5670}
+[hidden]{display:none!important}
+</style>
+<div class="bar-top">
+  <button class="btn" id="btn-open" type="button">Abrir planilha</button>
+  <label for="ata-select">Ata de</label>
+  <select id="ata-select"><option>Sem data</option></select>
+  <button class="btn ghost" id="btn-new" type="button">Nova ata</button>
+  <button class="btn ghost" id="btn-del" type="button">Excluir</button>
+  <button class="btn" id="btn-save" type="button">Salvar no Excel</button>
+  <input type="file" id="file-in" accept=".xlsx" hidden>
+  <span id="status" role="status">Abra a planilha Excel do Bispado ou comece a preencher uma ata nova.</span>
+</div>
+
+<style>
+.paper{max-width:860px;margin:0 auto;background:var(--paper);border:2px solid var(--navy);padding:8px;box-shadow:0 2px 10px rgba(20,30,60,.18)}
+.paper textarea{display:block;resize:none;overflow:hidden;line-height:1.25;padding:4px 4px 3px;min-height:28px;overflow-wrap:anywhere}
+.paper input,.paper textarea{width:100%;min-width:0;border:0;background:transparent;font-size:16px;font-weight:500;padding:2px 4px;height:28px;border-radius:0}
+.paper input:focus,.paper textarea:focus{background:var(--focus);outline:none}
+.paper input:disabled{color:var(--ink);-webkit-text-fill-color:var(--ink);opacity:1}
+.hdr{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center;padding-bottom:8px}
+.church{border:1.5px solid var(--navy);padding:6px 12px;text-align:center;text-transform:uppercase;font-size:10px;letter-spacing:.06em;line-height:1.25}
+.church b{display:block;font-size:19px;letter-spacing:.03em;font-weight:700}
+.meta{display:grid;grid-template-columns:auto 1fr;gap:1px 10px;font-weight:700;text-transform:uppercase;font-size:13px}
+.meta span:nth-child(even){font-weight:600}
+.meta input{border-bottom:1px solid var(--rule);max-width:170px;height:26px}
+.band{background:var(--navy);color:#fff;text-align:center;text-transform:uppercase;font-size:10.5px;font-weight:600;letter-spacing:.04em;padding:3px 6px;margin:6px 0}
+.sec{display:grid;grid-template-columns:18px minmax(0,1fr);gap:4px;margin:4px 0}
+.side{writing-mode:vertical-rl;transform:rotate(180deg);text-align:center;color:var(--side);font-weight:700;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+.box{border:1.5px solid var(--rule);padding:4px 8px 6px;min-width:0}
+.stack{display:flex;flex-direction:column;gap:8px;min-width:0}
+.line{display:flex;align-items:flex-start;gap:6px;min-width:0}
+.line>label{flex:none;font-weight:700;text-transform:uppercase;font-size:11.5px;padding-top:8px;white-space:nowrap}
+.line>input,.line>textarea{flex:1 1 60px;border-bottom:1px solid var(--rule)}
+.line>input.num{flex:0 0 64px;text-align:center}
+.line.right{justify-content:flex-end}
+.line.right>input{flex:0 0 90px}
+.trio{display:flex;flex-wrap:wrap;gap:2px 14px}
+.trio .line{flex:1 1 150px}
+.hymn{padding-left:22px;margin:4px 0}
+.hymn>label:first-child::before{content:"\266A";color:var(--side);font-size:17px;margin-right:8px;font-weight:400}
+.hymn.pray>label:first-child::before{content:"\25C6";font-size:11px}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+th,td{border:1px solid var(--rule);padding:0;vertical-align:top}
+th,td.mid{vertical-align:middle}
+th{background:var(--head);text-transform:uppercase;font-size:10.5px;font-weight:700;padding:2px 3px;letter-spacing:.03em}
+td.mid{text-align:center;font-weight:700;text-transform:uppercase;font-size:13px;background:#fff;padding:2px}
+.c-mid{width:24%}.c-d{width:21%}.c-h{width:15%}.c-l{width:24%}
+.tw{min-width:0;display:flex;flex-direction:column;gap:3px}
+.add{align-self:flex-end;width:36px;height:28px;border:1px solid var(--navy);border-radius:4px;background:#fff;color:var(--navy);font-size:19px;font-weight:700;line-height:1;cursor:pointer}
+.add:hover{background:var(--head)}
+.paper td input[type=date]{padding:2px 1px}
+td.tm{position:relative}
+.paper td.tm input{padding-right:20px}
+td.tm select{position:absolute;right:0;top:0;width:24px;height:100%;border:0;background:transparent;color:transparent;-webkit-appearance:none;appearance:none;cursor:pointer;font-size:16px}
+td.tm select option{color:#1c2740}
+td.tm::after{content:"\25BE";position:absolute;right:6px;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--navy);font-size:13px}
+@media (max-width:520px){
+  body{padding:8px 16px 32px}
+  .paper{padding:5px}
+  .hdr{grid-template-columns:1fr}
+  .box{padding:3px 5px 5px}
+  .c-mid{width:21%}.c-d{width:32%}.c-h{width:23%}.c-l{width:19%}
+  .paper td input[type=date]{font-size:13px;padding:2px 0}
+  .paper td.tm input{font-size:14px;padding:2px 18px 2px 2px}
+  td.mid{font-size:10.5px;overflow-wrap:anywhere}
+  .paper td input,.paper td textarea{padding:4px 2px 3px}
+  .hymn{padding-left:0}
+}
+</style>
+<main class="paper" id="paper">
+
+  <header class="hdr">
+    <div class="church">A Igreja de<b>Jesus Cristo</b>dos Santos<br>dos Últimos Dias</div>
+    <div class="meta">
+      <span>Estaca:</span><span>São Paulo - Brasil - Parque Pinheiros</span>
+      <span>Ala:</span><span style="text-transform:none">Ala Parque Pinheiros</span>
+      <span>Reunião:</span><span>Reunião Sacramental</span>
+      <label for="data">Data:</label><input type="date" id="data">
+    </div>
+  </header>
+
+  <div class="band">Inicia a reunião reconhecendo os líderes, visitantes, anúncios, hino de abertura e primeira oração</div>
+
+  <section class="sec">
+    <div class="side">Abertura</div>
+    <div class="box">
+      <div class="line right"><label for="freq">Frequência:</label><input id="freq" inputmode="numeric"></div>
+      <div class="line"><label for="presidida">Presidida por:</label><textarea rows="1" id="presidida"></textarea></div>
+      <div class="line"><label for="dirigida">Dirigida por:</label><textarea rows="1" id="dirigida"></textarea></div>
+      <div class="line"><label for="reconhecimentos">Reconhecimentos:</label><textarea rows="1" id="reconhecimentos"></textarea></div>
+      <div class="line"><label for="visitantes">Visitantes:</label><textarea rows="1" id="visitantes"></textarea></div>
+      <div class="trio">
+        <div class="line"><label for="regencia">Regência:</label><textarea rows="1" id="regencia"></textarea></div>
+        <div class="line"><label for="pianista">Pianista:</label><textarea rows="1" id="pianista"></textarea></div>
+        <div class="line"><label for="recepcao">Recepção:</label><textarea rows="1" id="recepcao"></textarea></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="side">Anúncios</div>
+    <div class="tw"><table id="an-table">
+      <colgroup><col class="c-d"><col class="c-h"><col><col class="c-l"></colgroup>
+      <tr><th>Data</th><th>Hora</th><th>Assunto</th><th>Local</th></tr>
+      <tr><td><input type="date" id="an1_data" aria-label="Anúncio 1, data"></td><td><input type="time" id="an1_hora" aria-label="Anúncio 1, hora"></td><td><textarea rows="1" id="an1_assunto" aria-label="Anúncio 1, assunto"></textarea></td><td><textarea rows="1" id="an1_local" aria-label="Anúncio 1, local"></textarea></td></tr>
+      <tr><td><input type="date" id="an2_data" aria-label="Anúncio 2, data"></td><td><input type="time" id="an2_hora" aria-label="Anúncio 2, hora"></td><td><textarea rows="1" id="an2_assunto" aria-label="Anúncio 2, assunto"></textarea></td><td><textarea rows="1" id="an2_local" aria-label="Anúncio 2, local"></textarea></td></tr>
+      <tr><td><input type="date" id="an3_data" aria-label="Anúncio 3, data"></td><td><input type="time" id="an3_hora" aria-label="Anúncio 3, hora"></td><td><textarea rows="1" id="an3_assunto" aria-label="Anúncio 3, assunto"></textarea></td><td><textarea rows="1" id="an3_local" aria-label="Anúncio 3, local"></textarea></td></tr>
+    </table><button class="add" type="button" data-add="an" aria-label="Adicionar linha de anúncio" title="Adicionar linha">+</button></div>
+  </section>
+
+  <div class="line hymn"><label for="hinoAbertura">Hino de abertura:</label><textarea rows="1" id="hinoAbertura"></textarea><label for="hinoAberturaN">Nº</label><input id="hinoAberturaN" class="num" inputmode="numeric"></div>
+  <div class="line hymn pray"><label for="primeiraOracao">Primeira oração:</label><textarea rows="1" id="primeiraOracao"></textarea></div>
+
+  <div class="band">Anuncia as confirmações, desobrigações e chamados, se necessário. Caso contrário anuncia o sacramento</div>
+
+  <section class="sec">
+    <div class="side">Assuntos administrativos</div>
+    <div class="stack">
+      <table>
+        <colgroup><col><col><col></colgroup>
+        <tr><th>Nome</th><th>Apoio, confirmação, bênção</th><th>Quem realizou a ordenança</th></tr>
+        <tr><td><textarea rows="1" id="ap1_nome" aria-label="Ordenança 1, nome"></textarea></td><td><textarea rows="1" id="ap1_tipo" aria-label="Ordenança 1, apoio, confirmação ou bênção"></textarea></td><td><textarea rows="1" id="ap1_quem" aria-label="Ordenança 1, quem realizou"></textarea></td></tr>
+        <tr><td><textarea rows="1" id="ap2_nome" aria-label="Ordenança 2, nome"></textarea></td><td><textarea rows="1" id="ap2_tipo" aria-label="Ordenança 2, apoio, confirmação ou bênção"></textarea></td><td><textarea rows="1" id="ap2_quem" aria-label="Ordenança 2, quem realizou"></textarea></td></tr>
+        <tr><td><textarea rows="1" id="ap3_nome" aria-label="Ordenança 3, nome"></textarea></td><td><textarea rows="1" id="ap3_tipo" aria-label="Ordenança 3, apoio, confirmação ou bênção"></textarea></td><td><textarea rows="1" id="ap3_quem" aria-label="Ordenança 3, quem realizou"></textarea></td></tr>
+        <tr><td><textarea rows="1" id="ap4_nome" aria-label="Ordenança 4, nome"></textarea></td><td><textarea rows="1" id="ap4_tipo" aria-label="Ordenança 4, apoio, confirmação ou bênção"></textarea></td><td><textarea rows="1" id="ap4_quem" aria-label="Ordenança 4, quem realizou"></textarea></td></tr>
+      </table>
+      <div class="tw"><table id="des-table">
+        <colgroup><col><col class="c-mid"><col></colgroup>
+        <tr><th>Nome</th><td class="mid" id="des-mid" rowspan="4">Desobrigação</td><th>Chamado</th></tr>
+        <tr><td><textarea rows="1" id="des1_nome" aria-label="Desobrigação 1, nome"></textarea></td><td><textarea rows="1" id="des1_chamado" aria-label="Desobrigação 1, chamado"></textarea></td></tr>
+        <tr><td><textarea rows="1" id="des2_nome" aria-label="Desobrigação 2, nome"></textarea></td><td><textarea rows="1" id="des2_chamado" aria-label="Desobrigação 2, chamado"></textarea></td></tr>
+        <tr><td><textarea rows="1" id="des3_nome" aria-label="Desobrigação 3, nome"></textarea></td><td><textarea rows="1" id="des3_chamado" aria-label="Desobrigação 3, chamado"></textarea></td></tr>
+      </table><button class="add" type="button" data-add="des" aria-label="Adicionar linha de desobrigação" title="Adicionar linha">+</button></div>
+      <div class="tw"><table id="nc-table">
+        <colgroup><col><col class="c-mid"><col></colgroup>
+        <tr><th>Nome</th><td class="mid" id="nc-mid" rowspan="5">Novo chamado</td><th>Chamado</th></tr>
+        <tr><td><textarea rows="1" id="nc1_nome" aria-label="Novo chamado 1, nome"></textarea></td><td><textarea rows="1" id="nc1_chamado" aria-label="Novo chamado 1, chamado"></textarea></td></tr>
+        <tr><td><textarea rows="1" id="nc2_nome" aria-label="Novo chamado 2, nome"></textarea></td><td><textarea rows="1" id="nc2_chamado" aria-label="Novo chamado 2, chamado"></textarea></td></tr>
+        <tr><td><textarea rows="1" id="nc3_nome" aria-label="Novo chamado 3, nome"></textarea></td><td><textarea rows="1" id="nc3_chamado" aria-label="Novo chamado 3, chamado"></textarea></td></tr>
+        <tr><td><textarea rows="1" id="nc4_nome" aria-label="Novo chamado 4, nome"></textarea></td><td><textarea rows="1" id="nc4_chamado" aria-label="Novo chamado 4, chamado"></textarea></td></tr>
+      </table><button class="add" type="button" data-add="nc" aria-label="Adicionar linha de novo chamado" title="Adicionar linha">+</button></div>
+    </div>
+  </section>
+
+  <div class="line hymn"><label for="hinoSac">Hino sacramental:</label><textarea rows="1" id="hinoSac"></textarea><label for="hinoSacN">Nº</label><input id="hinoSacN" class="num" inputmode="numeric"></div>
+
+  <div class="band">Anuncia oradores e hino intermediário</div>
+
+  <section class="sec">
+    <div class="side"></div>
+    <table>
+      <colgroup><col><col class="c-mid"><col></colgroup>
+      <tr><th>Oradores</th><td class="mid" rowspan="3">Oradores</td><th>Tema</th></tr>
+      <tr><td><textarea rows="1" id="or1_nome" aria-label="Orador 1, nome"></textarea></td><td><textarea rows="1" id="or1_tema" aria-label="Orador 1, tema"></textarea></td></tr>
+      <tr><td><textarea rows="1" id="or2_nome" aria-label="Orador 2, nome"></textarea></td><td><textarea rows="1" id="or2_tema" aria-label="Orador 2, tema"></textarea></td></tr>
+    </table>
+  </section>
+
+  <div class="line hymn"><label for="hinoInt">Hino intermediário:</label><textarea rows="1" id="hinoInt"></textarea><label for="hinoIntN">Nº</label><input id="hinoIntN" class="num" inputmode="numeric"></div>
+
+  <div class="band">Anuncia o último orador, a oração de encerramento e encerra a reunião</div>
+
+  <section class="sec">
+    <div class="side"></div>
+    <table>
+      <colgroup><col><col class="c-mid"><col></colgroup>
+      <tr><th>Oradores</th><td class="mid" rowspan="2">Oradores</td><th>Tema</th></tr>
+      <tr><td><textarea rows="1" id="uo1_nome" aria-label="Último orador, nome"></textarea></td><td><textarea rows="1" id="uo1_tema" aria-label="Último orador, tema"></textarea></td></tr>
+    </table>
+  </section>
+
+  <div class="line hymn"><label for="hinoEnc">Hino de encerramento:</label><textarea rows="1" id="hinoEnc"></textarea><label for="hinoEncN">Nº</label><input id="hinoEncN" class="num" inputmode="numeric"></div>
+  <div class="line hymn pray"><label for="oracaoEnc">Oração de encerramento:</label><textarea rows="1" id="oracaoEnc"></textarea></div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var paper=$('paper');
+  var sel=$('ata-select'),statusEl=$('status'),btnNew=$('btn-new'),btnDel=$('btn-del'),btnOpen=$('btn-open'),btnSave=$('btn-save'),fileIn=$('file-in');
+  var LS='ata-sacramental-rascunho',FILE='Atas Sacramental.xlsx',SHEET='Atas';
+  var G={
+    an:{min:3,name:'Anúncio',cols:[['data','Data','date'],['hora','Hora','time'],['assunto','Assunto'],['local','Local']]},
+    des:{min:3,name:'Desobrigação',mid:'des-mid',cols:[['nome','Nome'],['chamado','Chamado']]},
+    nc:{min:4,name:'Novo chamado',mid:'nc-mid',cols:[['nome','Nome'],['chamado','Chamado']]}
+  };
+  function buildCols(cnt){
+    var C=[['data','Data','date'],['freq','Frequência'],['presidida','Presidida por'],['dirigida','Dirigida por'],['reconhecimentos','Reconhecimentos'],['visitantes','Visitantes'],['regencia','Regência'],['pianista','Pianista'],['recepcao','Recepção']],i;
+    function grp(g){for(var n=1;n<=cnt[g];n++)G[g].cols.forEach(function(c){C.push([g+n+'_'+c[0],G[g].name+' '+n+' - '+c[1],c[2]])})}
+    grp('an');
+    C.push(['hinoAbertura','Hino de abertura'],['hinoAberturaN','Hino de abertura Nº'],['primeiraOracao','Primeira oração']);
+    for(i=1;i<=4;i++)C.push(['ap'+i+'_nome','Ordenança '+i+' - Nome'],['ap'+i+'_tipo','Ordenança '+i+' - Apoio, confirmação, bênção'],['ap'+i+'_quem','Ordenança '+i+' - Quem realizou']);
+    grp('des');grp('nc');
+    C.push(['hinoSac','Hino sacramental'],['hinoSacN','Hino sacramental Nº']);
+    for(i=1;i<=2;i++)C.push(['or'+i+'_nome','Orador '+i+' - Nome'],['or'+i+'_tema','Orador '+i+' - Tema']);
+    C.push(['hinoInt','Hino intermediário'],['hinoIntN','Hino intermediário Nº'],['uo1_nome','Último orador - Nome'],['uo1_tema','Último orador - Tema'],['hinoEnc','Hino de encerramento'],['hinoEncN','Hino de encerramento Nº'],['oracaoEnc','Oração de encerramento']);
+    return C;
+  }
+  function needed(f){
+    var cnt={an:G.an.min,des:G.des.min,nc:G.nc.min};
+    Object.keys(f).forEach(function(k){var m=/^(an|des|nc)(\d+)_/.exec(k);if(m&&f[k]&&+m[2]>cnt[m[1]])cnt[m[1]]=Math.min(+m[2],60)});
+    return cnt;
+  }
+  function enhance(inp){
+    inp.type='text';inp.inputMode='numeric';inp.placeholder='hh:mm';inp.maxLength=5;inp.autocomplete='off';
+    var td=inp.parentNode,s=document.createElement('select'),o=document.createElement('option');
+    td.classList.add('tm');s.setAttribute('aria-label','Selecionar hora de 30 em 30 minutos');
+    o.value='';o.textContent='Hora';s.appendChild(o);
+    for(var m=0;m<1440;m+=30){o=document.createElement('option');o.value=o.textContent=p2(Math.floor(m/60))+':'+p2(m%60);s.appendChild(o)}
+    s.addEventListener('change',function(){
+      if(!s.value)return;inp.value=s.value;s.value='';
+      inp.dispatchEvent(new Event('input',{bubbles:true}));
+    });
+    td.appendChild(s);
+  }
+  function rowCount(g){return $(g+'-table').rows.length-1}
+  function addRow(g){
+    var n=rowCount(g)+1,tr=document.createElement('tr');
+    G[g].cols.forEach(function(c){
+      var td=document.createElement('td'),inp=document.createElement(c[2]?'input':'textarea');
+      if(!c[2])inp.rows=1;
+      if(c[2]==='date')inp.type='date';
+      inp.id=g+n+'_'+c[0];inp.setAttribute('aria-label',G[g].name+' '+n+', '+c[1].toLowerCase());
+      td.appendChild(inp);tr.appendChild(td);
+      if(c[2]==='time')enhance(inp);
+    });
+    $(g+'-table').tBodies[0].appendChild(tr);
+    if(G[g].mid)$(G[g].mid).rowSpan=n+1;
+  }
+  function setRows(cnt){
+    Object.keys(G).forEach(function(g){
+      while(rowCount(g)<cnt[g])addRow(g);
+      while(rowCount(g)>cnt[g]){var t=$(g+'-table');t.deleteRow(t.rows.length-1);if(G[g].mid)$(G[g].mid).rowSpan=rowCount(g)+1}
+    });
+  }
+  var atas=[{}],cur=0,dirty=false,handle=null,fileName='',autoTimer=null,saving=false,armed={};
+
+  function setStatus(t){statusEl.textContent=t}
+  function hhmm(){var d=new Date();return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)}
+  function p2(n){return ('0'+n).slice(-2)}
+  function nextSunday(){var d=new Date();d.setDate(d.getDate()+((7-d.getDay())%7));return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())}
+  function isoToBr(s){var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');return m?m[3]+'/'+m[2]+'/'+m[1]:(s||'')}
+  function toIso(v){
+    if(typeof v==='number'&&v>1){var d=new Date(Date.UTC(1899,11,30)+Math.round(v)*864e5);return d.getUTCFullYear()+'-'+p2(d.getUTCMonth()+1)+'-'+p2(d.getUTCDate())}
+    var s=String(v==null?'':v).trim(),m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s);
+    if(m)return m[3]+'-'+p2(+m[2])+'-'+p2(+m[1]);
+    return /^\d{4}-\d{2}-\d{2}$/.test(s)?s:'';
+  }
+  function toTime(v){
+    if(typeof v==='number'){var t=Math.round((v%1)*1440)%1440;return p2(Math.floor(t/60))+':'+p2(t%60)}
+    var s=String(v==null?'':v).trim(),d=/^(\d{1,2})(\d{2})?$/.exec(s);
+    var m=d?[0,d[1],d[2]||'00']:/^(\d{1,2})[:hH.](\d{2})/.exec(s);
+    return m&&+m[1]<24&&+m[2]<60?p2(+m[1])+':'+m[2]:'';
+  }
+  function fillForm(){var f=atas[cur]||{};setRows(needed(f));[].forEach.call(paper.querySelectorAll('input,textarea'),function(el){var v=typeof f[el.id]==='string'?f[el.id]:'';if(el.value!==v)el.value=v});growAll()}
+  function grow(el){el.style.height='auto';el.style.height=Math.max(28,el.scrollHeight)+'px'}
+  function growAll(){[].forEach.call(paper.querySelectorAll('textarea'),grow)}
+  function order(){
+    return atas.map(function(_,n){return n}).sort(function(x,y){
+      var a=atas[x].data||'',b=atas[y].data||'';return a===b?y-x:(a<b?1:-1);
+    });
+  }
+  function renderList(){
+    sel.textContent='';
+    order().forEach(function(n){var o=document.createElement('option');o.value=String(n);o.textContent=atas[n].data?isoToBr(atas[n].data):'Sem data';sel.appendChild(o)});
+    sel.value=String(cur);
+  }
+  function draft(){try{localStorage.setItem(LS,JSON.stringify({atas:atas,cur:cur,dirty:dirty}))}catch(e){}}
+  function latest(){cur=order()[0]||0}
+  function disarm(){Object.keys(armed).forEach(function(k){clearTimeout(armed[k].t);armed[k].b.textContent=armed[k].label;armed[k].b.classList.remove('warn')});armed={}}
+  function confirmTwice(btn,ask){
+    if(armed[btn.id]){disarm();return true}
+    disarm();
+    armed[btn.id]={b:btn,label:btn.textContent,t:setTimeout(disarm,5000)};
+    btn.textContent=ask;btn.classList.add('warn');return false;
+  }
+
+  function toWorkbook(){
+    var cnt={an:G.an.min,des:G.des.min,nc:G.nc.min};
+    atas.forEach(function(f){var n=needed(f);Object.keys(cnt).forEach(function(g){cnt[g]=Math.max(cnt[g],n[g])})});
+    var COLS=buildCols(cnt),rows=[COLS.map(function(c){return c[1]})];
+    order().forEach(function(n){
+      var f=atas[n];
+      if(!COLS.some(function(c){return f[c[0]]}))return;
+      rows.push(COLS.map(function(c){var v=f[c[0]]||'';return c[2]==='date'?isoToBr(v):v}));
+    });
+    var ws=XLSX.utils.aoa_to_sheet(rows);
+    ws['!cols']=COLS.map(function(c){return {wch:Math.max(14,Math.min(34,c[1].length+2))}});
+    var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,SHEET);
+    return XLSX.write(wb,{type:'array',bookType:'xlsx'});
+  }
+  function fromWorkbook(buf){
+    var wb=XLSX.read(buf,{type:'array'});
+    var ws=wb.Sheets[SHEET]||wb.Sheets[wb.SheetNames[0]];
+    if(!ws)throw new Error('vazia');
+    var rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:''});
+    var head=(rows[0]||[]).map(function(h){return String(h).trim()});
+    var cnt={an:G.an.min,des:G.des.min,nc:G.nc.min};
+    head.forEach(function(h){
+      var m=/^(Anúncio|Desobrigação|Novo chamado) (\d+) - /.exec(h);if(!m)return;
+      var g=m[1]==='Anúncio'?'an':m[1]==='Desobrigação'?'des':'nc';cnt[g]=Math.max(cnt[g],Math.min(+m[2],60));
+    });
+    var COLS=buildCols(cnt);
+    var idx=COLS.map(function(c){return head.indexOf(c[1])});
+    if(idx[0]<0)throw new Error('formato');
+    var out=[];
+    rows.slice(1).forEach(function(r){
+      var f={};
+      COLS.forEach(function(c,k){
+        if(idx[k]<0)return;var v=r[idx[k]];
+        if(c[2]==='date')v=toIso(v);
+        else if(c[2]==='time')v=toTime(v);
+        else v=String(v==null?'':v);
+        if(v)f[c[0]]=v;
+      });
+      if(Object.keys(f).length)out.push(f);
+    });
+    return out;
+  }
+  function noLib(){if(window.XLSX)return false;setStatus('Sem internet: a leitura e gravação de Excel não carregou. Conecte-se e recarregue a página.');return true}
+
+  function loaded(buf,name){
+    try{var list=fromWorkbook(buf)}catch(e){
+      handle=null;setStatus(e.message==='formato'?'Esta planilha não é de atas: falta a coluna "Data" na primeira linha.':'Não foi possível ler o arquivo. Escolha um Excel (.xlsx) de atas.');return;
+    }
+    atas=list.length?list:[{}];latest();dirty=false;fileName=name||FILE;
+    renderList();fillForm();draft();
+    setStatus('Planilha "'+fileName+'" aberta: '+list.length+(list.length===1?' ata.':' atas.')+(handle?' As alterações são gravadas nela sozinhas.':''));
+  }
+  async function openFile(){
+    if(noLib())return;
+    if(dirty&&!confirmTwice(btnOpen,'Descartar o que não foi salvo?'))return;
+    if(window.showOpenFilePicker){
+      try{
+        var hs=await window.showOpenFilePicker({types:[{description:'Excel',accept:{'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':['.xlsx']}}]});
+        handle=hs[0];var file=await handle.getFile();loaded(await file.arrayBuffer(),file.name);return;
+      }catch(e){if(e&&e.name==='AbortError')return;handle=null}
+    }
+    fileIn.value='';fileIn.click();
+  }
+  fileIn.addEventListener('change',function(){
+    var file=fileIn.files&&fileIn.files[0];if(!file)return;handle=null;
+    file.arrayBuffer().then(function(b){loaded(b,file.name)},function(){setStatus('Não foi possível ler o arquivo.')});
+  });
+
+  async function save(manual){
+    if(noLib()||saving)return;
+    saving=true;
+    try{
+      var data=toWorkbook();
+      if(!handle&&manual&&window.showSaveFilePicker){
+        try{handle=await window.showSaveFilePicker({suggestedName:fileName||FILE,types:[{description:'Excel',accept:{'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':['.xlsx']}}]});fileName=handle.name}
+        catch(e){if(e&&e.name==='AbortError'){saving=false;return}handle=null}
+      }
+      if(handle){
+        var w=await handle.createWritable();await w.write(data);await w.close();
+        dirty=false;draft();setStatus('Gravado em "'+fileName+'" às '+hhmm()+'.');
+      }else if(manual){
+        var a=document.createElement('a');
+        a.href=URL.createObjectURL(new Blob([data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+        a.download=fileName||FILE;document.body.appendChild(a);a.click();a.remove();
+        setTimeout(function(){URL.revokeObjectURL(a.href)},4000);
+        dirty=false;draft();setStatus('Excel baixado às '+hhmm()+'. Envie este arquivo ao Bispado ou substitua o da pasta compartilhada.');
+      }
+    }catch(e){
+      setStatus('Não foi possível gravar no Excel. Feche o arquivo no Excel, se estiver aberto, e toque em Salvar no Excel.');
+    }
+    saving=false;
+  }
+  function changed(){
+    dirty=true;draft();
+    if(handle){clearTimeout(autoTimer);autoTimer=setTimeout(function(){save(false)},1500);setStatus('Gravando…')}
+    else setStatus('Alterações guardadas neste aparelho. Toque em Salvar no Excel para gravar a planilha.');
+  }
+
+  paper.addEventListener('input',function(ev){
+    var el=ev.target;if(!el||(el.tagName!=='INPUT'&&el.tagName!=='TEXTAREA')||!el.id)return;
+    if(el.tagName==='TEXTAREA'){if(/[\r\n]/.test(el.value))el.value=el.value.replace(/\s*[\r\n]+\s*/g,' ');grow(el)}
+    var f=atas[cur];if(el.value)f[el.id]=el.value;else delete f[el.id];
+    if(el.id==='data')renderList();
+    changed();
+  });
+  paper.addEventListener('keydown',function(ev){if(ev.key==='Enter'&&ev.target.tagName==='TEXTAREA')ev.preventDefault()});
+  window.addEventListener('resize',growAll);
+  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(growAll);
+  paper.addEventListener('change',function(ev){
+    var el=ev.target;if(!el||el.tagName!=='INPUT'||!/_hora$/.test(el.id)||!el.value)return;
+    var t=toTime(el.value);
+    if(t&&t!==el.value){el.value=t;el.dispatchEvent(new Event('input',{bubbles:true}))}
+  });
+  paper.addEventListener('click',function(ev){
+    var b=ev.target.closest?ev.target.closest('button[data-add]'):null;if(!b)return;
+    var g=b.getAttribute('data-add');if(rowCount(g)>=60)return;
+    addRow(g);var first=$(g+rowCount(g)+'_'+G[g].cols[0][0]);if(first)first.focus();
+  });
+  sel.addEventListener('change',function(){cur=+sel.value||0;disarm();fillForm();draft()});
+  btnNew.addEventListener('click',function(){disarm();atas.push({data:nextSunday()});cur=atas.length-1;renderList();fillForm();changed()});
+  btnDel.addEventListener('click',function(){
+    if(!confirmTwice(btnDel,'Confirmar exclusão'))return;
+    atas.splice(cur,1);if(!atas.length)atas=[{}];latest();renderList();fillForm();changed();
+  });
+  btnOpen.addEventListener('click',openFile);
+  btnSave.addEventListener('click',function(){disarm();save(true)});
+
+  try{
+    var d=JSON.parse(localStorage.getItem(LS)||'null');
+    if(d&&Array.isArray(d.atas)&&d.atas.length){
+      atas=d.atas.filter(function(x){return x&&typeof x==='object'});if(!atas.length)atas=[{}];
+      cur=Math.min(Math.max(+d.cur||0,0),atas.length-1);dirty=!!d.dirty;
+      setStatus(dirty?'Rascunho deste aparelho restaurado; ainda não foi gravado no Excel.':'Última planilha usada neste aparelho. Abra a planilha do Bispado para ver a versão atual.');
+    }
+  }catch(e){}
+  [].forEach.call(paper.querySelectorAll('input[type=time]'),enhance);
+  renderList();fillForm();
+})();
+</script>
+</body>
+</html>
