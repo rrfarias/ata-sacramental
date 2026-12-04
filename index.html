@@ -32,19 +32,32 @@ input,button,select,textarea{font:inherit;color:inherit}
 [hidden]{display:none!important}
 </style>
 <div class="bar-top">
-  <button class="btn" id="btn-open" type="button">Abrir planilha</button>
   <label for="ata-select">Ata de</label>
-  <select id="ata-select"><option>Sem data</option></select>
-  <button class="btn ghost" id="btn-new" type="button">Nova ata</button>
-  <button class="btn ghost" id="btn-del" type="button">Excluir</button>
-  <button class="btn" id="btn-save" type="button">Salvar no Excel</button>
-  <input type="file" id="file-in" accept=".xlsx" hidden>
-  <span id="status" role="status">Abra a planilha Excel do Bispado ou comece a preencher uma ata nova.</span>
+  <select id="ata-select" disabled><option>Carregando…</option></select>
+  <button class="btn" id="btn-new" type="button" disabled>Nova ata</button>
+  <button class="btn ghost" id="btn-del" type="button" disabled>Excluir</button>
+  <button class="btn ghost" id="btn-cfg" type="button">Conexão</button>
+  <span id="status" role="status">Conectando…</span>
+</div>
+<style>
+.cfg{max-width:860px;margin:0 auto 10px;background:#fff;border:1.5px solid var(--navy);padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.cfg b{font-size:15px}
+.cfg label{font-weight:600;font-size:13px;display:flex;flex-direction:column;gap:3px}
+.cfg input{height:38px;padding:0 8px;border:1px solid var(--rule);border-radius:4px;font-size:16px;width:100%;min-width:0;background:#fff}
+.cfg .btn{align-self:flex-start}
+#cfg-msg{font-size:13px;color:#9c2b1e;min-height:1em}
+</style>
+<div class="cfg" id="cfg" hidden>
+  <b>Conexão com a planilha do Bispado</b>
+  <label id="cfg-url-row" for="cfg-url">Endereço do serviço (URL do App da Web)<input id="cfg-url" type="url" inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"></label>
+  <label for="cfg-pass">Senha do Bispado<input id="cfg-pass" type="password" autocomplete="current-password"></label>
+  <button class="btn" id="cfg-go" type="button">Conectar</button>
+  <span id="cfg-msg" role="alert"></span>
 </div>
 
 <style>
 .paper{max-width:860px;margin:0 auto;background:var(--paper);border:2px solid var(--navy);padding:8px;box-shadow:0 2px 10px rgba(20,30,60,.18)}
-.paper textarea{display:block;resize:none;overflow:hidden;line-height:1.25;padding:4px 4px 3px;min-height:28px;overflow-wrap:anywhere}
+.paper textarea{display:block;resize:none;overflow:hidden;field-sizing:content;line-height:1.25;padding:4px 4px 3px;min-height:28px;overflow-wrap:anywhere}
 .paper input,.paper textarea{width:100%;min-width:0;border:0;background:transparent;font-size:16px;font-weight:500;padding:2px 4px;height:28px;border-radius:0}
 .paper input:focus,.paper textarea:focus{background:var(--focus);outline:none}
 .paper input:disabled{color:var(--ink);-webkit-text-fill-color:var(--ink);opacity:1}
@@ -98,6 +111,7 @@ td.tm::after{content:"\25BE";position:absolute;right:6px;top:50%;transform:trans
   .hymn{padding-left:0}
 }
 </style>
+<noscript><p style="max-width:860px;margin:0 auto 10px;padding:10px 12px;background:#fff3c4;border:1px solid #c98a00;font-weight:600">Esta é só uma pré-visualização: os botões, a quebra de texto e a gravação na planilha não funcionam aqui. Abra a ata em um navegador (Safari ou Chrome) a partir de um link.</p></noscript>
 <main class="paper" id="paper">
 
   <header class="hdr">
@@ -204,13 +218,15 @@ td.tm::after{content:"\25BE";position:absolute;right:6px;top:50%;transform:trans
   <div class="line hymn pray"><label for="oracaoEnc">Oração de encerramento:</label><textarea rows="1" id="oracaoEnc"></textarea></div>
 </main>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script>
 (function(){
+  /* Se quiser fixar o endereço do serviço para todos, cole a URL do App da Web entre as aspas. */
+  var API_URL='https://script.google.com/macros/s/AKfycbxGaCiM-sf47Y9XJ5OKdCZkU2owhrF-atgSGBiKriw3CQpbF2MTE9WSs7u8k9cXXfqZ/exec';
+
   var $=function(id){return document.getElementById(id)};
-  var paper=$('paper');
-  var sel=$('ata-select'),statusEl=$('status'),btnNew=$('btn-new'),btnDel=$('btn-del'),btnOpen=$('btn-open'),btnSave=$('btn-save'),fileIn=$('file-in');
-  var LS='ata-sacramental-rascunho',FILE='Atas Sacramental.xlsx',SHEET='Atas';
+  var paper=$('paper'),sel=$('ata-select'),statusEl=$('status'),btnNew=$('btn-new'),btnDel=$('btn-del'),btnCfg=$('btn-cfg');
+  var cfgBox=$('cfg'),cfgUrl=$('cfg-url'),cfgPass=$('cfg-pass'),cfgGo=$('cfg-go'),cfgMsg=$('cfg-msg');
+  var LS_CFG='ata-sacramental-conexao',LS_PEND='ata-sacramental-pendente';
   var G={
     an:{min:3,name:'Anúncio',cols:[['data','Data','date'],['hora','Hora','time'],['assunto','Assunto'],['local','Local']]},
     des:{min:3,name:'Desobrigação',mid:'des-mid',cols:[['nome','Nome'],['chamado','Chamado']]},
@@ -265,156 +281,155 @@ td.tm::after{content:"\25BE";position:absolute;right:6px;top:50%;transform:trans
       while(rowCount(g)>cnt[g]){var t=$(g+'-table');t.deleteRow(t.rows.length-1);if(G[g].mid)$(G[g].mid).rowSpan=rowCount(g)+1}
     });
   }
-  var atas=[{}],cur=0,dirty=false,handle=null,fileName='',autoTimer=null,saving=false,armed={};
+  var atas={},cur=null,pending={},cfg={url:API_URL,senha:''},connected=false,sending=false,timer=null,armed=null;
+  var HMAP={};buildCols({an:60,des:60,nc:60}).forEach(function(c){HMAP[c[1]]=c});
+  var KMAP={};Object.keys(HMAP).forEach(function(h){KMAP[HMAP[h][0]]=HMAP[h]});
+  var BASE=buildCols({an:G.an.min,des:G.des.min,nc:G.nc.min}).map(function(c){return c[1]});
 
   function setStatus(t){statusEl.textContent=t}
-  function hhmm(){var d=new Date();return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)}
   function p2(n){return ('0'+n).slice(-2)}
+  function hhmm(){var d=new Date();return p2(d.getHours())+':'+p2(d.getMinutes())}
   function nextSunday(){var d=new Date();d.setDate(d.getDate()+((7-d.getDay())%7));return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())}
   function isoToBr(s){var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');return m?m[3]+'/'+m[2]+'/'+m[1]:(s||'')}
   function toIso(v){
-    if(typeof v==='number'&&v>1){var d=new Date(Date.UTC(1899,11,30)+Math.round(v)*864e5);return d.getUTCFullYear()+'-'+p2(d.getUTCMonth()+1)+'-'+p2(d.getUTCDate())}
     var s=String(v==null?'':v).trim(),m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s);
     if(m)return m[3]+'-'+p2(+m[2])+'-'+p2(+m[1]);
     return /^\d{4}-\d{2}-\d{2}$/.test(s)?s:'';
   }
   function toTime(v){
-    if(typeof v==='number'){var t=Math.round((v%1)*1440)%1440;return p2(Math.floor(t/60))+':'+p2(t%60)}
     var s=String(v==null?'':v).trim(),d=/^(\d{1,2})(\d{2})?$/.exec(s);
     var m=d?[0,d[1],d[2]||'00']:/^(\d{1,2})[:hH.](\d{2})/.exec(s);
     return m&&+m[1]<24&&+m[2]<60?p2(+m[1])+':'+m[2]:'';
   }
-  function fillForm(){var f=atas[cur]||{};setRows(needed(f));[].forEach.call(paper.querySelectorAll('input,textarea'),function(el){var v=typeof f[el.id]==='string'?f[el.id]:'';if(el.value!==v)el.value=v});growAll()}
-  function grow(el){el.style.height='auto';el.style.height=Math.max(28,el.scrollHeight)+'px'}
-  function growAll(){[].forEach.call(paper.querySelectorAll('textarea'),grow)}
+  function newId(){var a='abcdefghijklmnopqrstuvwxyz0123456789',s='';for(var i=0;i<12;i++)s+=a[Math.floor(Math.random()*a.length)];return s}
+  function hasPending(){return Object.keys(pending).length>0}
+  function savePending(){try{localStorage.setItem(LS_PEND,JSON.stringify(pending))}catch(e){}}
+
+  function grow(el){el.style.height='auto';var h=el.scrollHeight;if(h>0)el.style.height=Math.max(28,h+1)+'px'}
+  function growNow(){[].forEach.call(paper.querySelectorAll('textarea'),grow)}
+  function growAll(){growNow();if(window.requestAnimationFrame)requestAnimationFrame(growNow);setTimeout(growNow,300)}
+  function fillForm(force){
+    var f=(cur&&atas[cur])||{},pend=(cur&&pending[cur])||{};
+    var cnt=needed(f);
+    if(!force)Object.keys(G).forEach(function(g){cnt[g]=Math.max(cnt[g],rowCount(g))});
+    setRows(cnt);
+    [].forEach.call(paper.querySelectorAll('input,textarea'),function(el){
+      if(!force&&(document.activeElement===el||el.id in pend))return;
+      var v=typeof f[el.id]==='string'?f[el.id]:'';if(el.value!==v)el.value=v;
+    });
+    growAll();
+  }
   function order(){
-    return atas.map(function(_,n){return n}).sort(function(x,y){
-      var a=atas[x].data||'',b=atas[y].data||'';return a===b?y-x:(a<b?1:-1);
+    return Object.keys(atas).sort(function(x,y){
+      var a=atas[x].data||'',b=atas[y].data||'';return a===b?(x<y?1:-1):(a<b?1:-1);
     });
   }
   function renderList(){
     sel.textContent='';
-    order().forEach(function(n){var o=document.createElement('option');o.value=String(n);o.textContent=atas[n].data?isoToBr(atas[n].data):'Sem data';sel.appendChild(o)});
-    sel.value=String(cur);
+    var ids=order();
+    if(!ids.length){var e=document.createElement('option');e.value='';e.textContent='Nenhuma ata';sel.appendChild(e)}
+    ids.forEach(function(id){var o=document.createElement('option');o.value=id;o.textContent=atas[id].data?isoToBr(atas[id].data):'Sem data';sel.appendChild(o)});
+    if(cur)sel.value=cur;
+    sel.disabled=!connected||!ids.length;btnNew.disabled=!connected;btnDel.disabled=!connected||!cur;
   }
-  function draft(){try{localStorage.setItem(LS,JSON.stringify({atas:atas,cur:cur,dirty:dirty}))}catch(e){}}
-  function latest(){cur=order()[0]||0}
-  function disarm(){Object.keys(armed).forEach(function(k){clearTimeout(armed[k].t);armed[k].b.textContent=armed[k].label;armed[k].b.classList.remove('warn')});armed={}}
-  function confirmTwice(btn,ask){
-    if(armed[btn.id]){disarm();return true}
-    disarm();
-    armed[btn.id]={b:btn,label:btn.textContent,t:setTimeout(disarm,5000)};
-    btn.textContent=ask;btn.classList.add('warn');return false;
-  }
+  function disarm(){if(!armed)return;clearTimeout(armed);armed=null;btnDel.textContent='Excluir';btnDel.classList.remove('warn')}
+  function lockPaper(on){paper.inert=on;paper.style.opacity=on?'.55':''}
 
-  function toWorkbook(){
-    var cnt={an:G.an.min,des:G.des.min,nc:G.nc.min};
-    atas.forEach(function(f){var n=needed(f);Object.keys(cnt).forEach(function(g){cnt[g]=Math.max(cnt[g],n[g])})});
-    var COLS=buildCols(cnt),rows=[COLS.map(function(c){return c[1]})];
-    order().forEach(function(n){
-      var f=atas[n];
-      if(!COLS.some(function(c){return f[c[0]]}))return;
-      rows.push(COLS.map(function(c){var v=f[c[0]]||'';return c[2]==='date'?isoToBr(v):v}));
-    });
-    var ws=XLSX.utils.aoa_to_sheet(rows);
-    ws['!cols']=COLS.map(function(c){return {wch:Math.max(14,Math.min(34,c[1].length+2))}});
-    var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,SHEET);
-    return XLSX.write(wb,{type:'array',bookType:'xlsx'});
+  /* ---- servidor ---- */
+  function api(body){
+    body.senha=cfg.senha;body.colunas=BASE;
+    return fetch(cfg.url,{method:'POST',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)})
+      .then(function(r){if(!r.ok)throw new Error('http');return r.json()})
+      .then(function(j){if(!j||!j.ok){var e=new Error((j&&j.erro)||'erro');e.server=true;throw e}return j});
   }
-  function fromWorkbook(buf){
-    var wb=XLSX.read(buf,{type:'array'});
-    var ws=wb.Sheets[SHEET]||wb.Sheets[wb.SheetNames[0]];
-    if(!ws)throw new Error('vazia');
-    var rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:''});
-    var head=(rows[0]||[]).map(function(h){return String(h).trim()});
-    var cnt={an:G.an.min,des:G.des.min,nc:G.nc.min};
-    head.forEach(function(h){
-      var m=/^(Anúncio|Desobrigação|Novo chamado) (\d+) - /.exec(h);if(!m)return;
-      var g=m[1]==='Anúncio'?'an':m[1]==='Desobrigação'?'des':'nc';cnt[g]=Math.max(cnt[g],Math.min(+m[2],60));
-    });
-    var COLS=buildCols(cnt);
-    var idx=COLS.map(function(c){return head.indexOf(c[1])});
-    if(idx[0]<0)throw new Error('formato');
-    var out=[];
-    rows.slice(1).forEach(function(r){
-      var f={};
-      COLS.forEach(function(c,k){
-        if(idx[k]<0)return;var v=r[idx[k]];
-        if(c[2]==='date')v=toIso(v);
-        else if(c[2]==='time')v=toTime(v);
-        else v=String(v==null?'':v);
-        if(v)f[c[0]]=v;
+  function apply(list){
+    var next={};
+    (Array.isArray(list)?list:[]).forEach(function(a){
+      if(!a||typeof a.id!=='string')return;var f={},c=a.campos||{};
+      Object.keys(c).forEach(function(h){
+        var d=HMAP[h];if(!d)return;var v=String(c[h]);
+        v=d[2]==='date'?toIso(v):d[2]==='time'?toTime(v):v;
+        if(v)f[d[0]]=v;
       });
-      if(Object.keys(f).length)out.push(f);
+      next[a.id]=f;
     });
-    return out;
+    Object.keys(pending).forEach(function(id){
+      if(!next[id])next[id]={};
+      Object.keys(pending[id]).forEach(function(k){if(pending[id][k])next[id][k]=pending[id][k];else delete next[id][k]});
+    });
+    atas=next;
+    if(cur&&!atas[cur])cur=null;
+    if(!cur)cur=order()[0]||null;
+    renderList();fillForm(false);
   }
-  function noLib(){if(window.XLSX)return false;setStatus('Sem internet: a leitura e gravação de Excel não carregou. Conecte-se e recarregue a página.');return true}
-
-  function loaded(buf,name){
-    try{var list=fromWorkbook(buf)}catch(e){
-      handle=null;setStatus(e.message==='formato'?'Esta planilha não é de atas: falta a coluna "Data" na primeira linha.':'Não foi possível ler o arquivo. Escolha um Excel (.xlsx) de atas.');return;
-    }
-    atas=list.length?list:[{}];latest();dirty=false;fileName=name||FILE;
-    renderList();fillForm();draft();
-    setStatus('Planilha "'+fileName+'" aberta: '+list.length+(list.length===1?' ata.':' atas.')+(handle?' As alterações são gravadas nela sozinhas.':''));
+  function fail(e,what){
+    if(e&&e.server&&e.message==='senha'){connected=false;lockPaper(true);renderList();showCfg('Senha incorreta. Digite a senha do Bispado.');setStatus('Sem conexão: senha incorreta.');return true}
+    setStatus(what+' Verifique a internet; vou tentar de novo.');return false;
   }
-  async function openFile(){
-    if(noLib())return;
-    if(dirty&&!confirmTwice(btnOpen,'Descartar o que não foi salvo?'))return;
-    if(window.showOpenFilePicker){
-      try{
-        var hs=await window.showOpenFilePicker({types:[{description:'Excel',accept:{'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':['.xlsx']}}]});
-        handle=hs[0];var file=await handle.getFile();loaded(await file.arrayBuffer(),file.name);return;
-      }catch(e){if(e&&e.name==='AbortError')return;handle=null}
-    }
-    fileIn.value='';fileIn.click();
+  function refresh(){
+    if(!connected||sending||hasPending()||document.hidden)return;
+    api({acao:'listar'}).then(function(j){if(!sending&&!hasPending()){apply(j.atas);setStatus('Sincronizado às '+hhmm()+'. As alterações são gravadas sozinhas.')}},function(e){fail(e,'Não foi possível atualizar.')});
   }
-  fileIn.addEventListener('change',function(){
-    var file=fileIn.files&&fileIn.files[0];if(!file)return;handle=null;
-    file.arrayBuffer().then(function(b){loaded(b,file.name)},function(){setStatus('Não foi possível ler o arquivo.')});
-  });
-
-  async function save(manual){
-    if(noLib()||saving)return;
-    saving=true;
-    try{
-      var data=toWorkbook();
-      if(!handle&&manual&&window.showSaveFilePicker){
-        try{handle=await window.showSaveFilePicker({suggestedName:fileName||FILE,types:[{description:'Excel',accept:{'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':['.xlsx']}}]});fileName=handle.name}
-        catch(e){if(e&&e.name==='AbortError'){saving=false;return}handle=null}
-      }
-      if(handle){
-        var w=await handle.createWritable();await w.write(data);await w.close();
-        dirty=false;draft();setStatus('Gravado em "'+fileName+'" às '+hhmm()+'.');
-      }else if(manual){
-        var a=document.createElement('a');
-        a.href=URL.createObjectURL(new Blob([data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
-        a.download=fileName||FILE;document.body.appendChild(a);a.click();a.remove();
-        setTimeout(function(){URL.revokeObjectURL(a.href)},4000);
-        dirty=false;draft();setStatus('Excel baixado às '+hhmm()+'. Envie este arquivo ao Bispado ou substitua o da pasta compartilhada.');
-      }
-    }catch(e){
-      setStatus('Não foi possível gravar no Excel. Feche o arquivo no Excel, se estiver aberto, e toque em Salvar no Excel.');
-    }
-    saving=false;
-  }
-  function changed(){
-    dirty=true;draft();
-    if(handle){clearTimeout(autoTimer);autoTimer=setTimeout(function(){save(false)},1500);setStatus('Gravando…')}
-    else setStatus('Alterações guardadas neste aparelho. Toque em Salvar no Excel para gravar a planilha.');
+  function schedule(ms){clearTimeout(timer);timer=setTimeout(flush,ms==null?1200:ms)}
+  function flush(){
+    clearTimeout(timer);
+    if(!connected||!hasPending())return;
+    if(sending){schedule(400);return}
+    var id=Object.keys(pending)[0],snap=Object.assign({},pending[id]),campos={};
+    Object.keys(snap).forEach(function(k){var d=KMAP[k];if(d)campos[d[1]]=d[2]==='date'?isoToBr(snap[k]):snap[k]});
+    sending=true;setStatus('Gravando…');
+    api({acao:'salvar',id:id,campos:campos}).then(function(j){
+      sending=false;
+      var p=pending[id]||{};
+      Object.keys(snap).forEach(function(k){if(p[k]===snap[k])delete p[k]});
+      if(!Object.keys(p).length)delete pending[id];
+      savePending();apply(j.atas);
+      if(hasPending())schedule(200);else setStatus('Gravado na planilha às '+hhmm()+'.');
+    },function(e){
+      sending=false;
+      if(!fail(e,'Não foi possível gravar.'))schedule(6000);
+    });
   }
 
+  /* ---- conexão ---- */
+  function showCfg(msg){
+    cfgBox.hidden=false;cfgMsg.textContent=msg||'';
+    $('cfg-url-row').hidden=!!API_URL;cfgUrl.value=cfg.url||'';cfgPass.value=cfg.senha||'';
+  }
+  function connect(){
+    var url=(API_URL||cfgUrl.value||'').trim(),senha=cfgPass.value;
+    if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)){cfgMsg.textContent='O endereço deve ser o do App da Web, no formato https://script.google.com/macros/s/…/exec';return}
+    if(!senha){cfgMsg.textContent='Digite a senha do Bispado.';return}
+    cfg={url:url,senha:senha};cfgGo.disabled=true;cfgMsg.textContent='Conectando…';setStatus('Conectando…');
+    api({acao:'listar'}).then(function(j){
+      cfgGo.disabled=false;connected=true;cfgBox.hidden=true;lockPaper(false);
+      try{localStorage.setItem(LS_CFG,JSON.stringify(cfg))}catch(e){}
+      apply(j.atas);
+      if(hasPending())schedule(0);
+      else setStatus(Object.keys(atas).length?'Conectado à planilha. As alterações são gravadas sozinhas.':'Conectado. Toque em Nova ata para criar a primeira.');
+    },function(e){
+      cfgGo.disabled=false;
+      var m=e&&e.server&&e.message==='senha'?'Senha incorreta.':'Não foi possível conectar. Confira o endereço, a internet e se o App da Web foi implantado com acesso "Qualquer pessoa".';
+      cfgMsg.textContent=m;setStatus('Sem conexão com a planilha.');
+    });
+  }
+  cfgGo.addEventListener('click',connect);
+  cfgPass.addEventListener('keydown',function(ev){if(ev.key==='Enter')connect()});
+  btnCfg.addEventListener('click',function(){if(cfgBox.hidden)showCfg('');else if(connected)cfgBox.hidden=true});
+
+  /* ---- edição ---- */
   paper.addEventListener('input',function(ev){
-    var el=ev.target;if(!el||(el.tagName!=='INPUT'&&el.tagName!=='TEXTAREA')||!el.id)return;
+    var el=ev.target;if(!el||(el.tagName!=='INPUT'&&el.tagName!=='TEXTAREA')||!el.id||!connected)return;
     if(el.tagName==='TEXTAREA'){if(/[\r\n]/.test(el.value))el.value=el.value.replace(/\s*[\r\n]+\s*/g,' ');grow(el)}
+    if(!cur){cur=newId();atas[cur]={}}
     var f=atas[cur];if(el.value)f[el.id]=el.value;else delete f[el.id];
+    (pending[cur]=pending[cur]||{})[el.id]=el.value;savePending();
     if(el.id==='data')renderList();
-    changed();
+    setStatus('Gravando…');schedule();
   });
   paper.addEventListener('keydown',function(ev){if(ev.key==='Enter'&&ev.target.tagName==='TEXTAREA')ev.preventDefault()});
-  window.addEventListener('resize',growAll);
-  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(growAll);
+  ['resize','orientationchange','pageshow','load'].forEach(function(n){window.addEventListener(n,growAll)});
+  paper.addEventListener('focusout',function(ev){if(ev.target.tagName==='TEXTAREA')grow(ev.target)});
   paper.addEventListener('change',function(ev){
     var el=ev.target;if(!el||el.tagName!=='INPUT'||!/_hora$/.test(el.id)||!el.value)return;
     var t=toTime(el.value);
@@ -425,25 +440,37 @@ td.tm::after{content:"\25BE";position:absolute;right:6px;top:50%;transform:trans
     var g=b.getAttribute('data-add');if(rowCount(g)>=60)return;
     addRow(g);var first=$(g+rowCount(g)+'_'+G[g].cols[0][0]);if(first)first.focus();
   });
-  sel.addEventListener('change',function(){cur=+sel.value||0;disarm();fillForm();draft()});
-  btnNew.addEventListener('click',function(){disarm();atas.push({data:nextSunday()});cur=atas.length-1;renderList();fillForm();changed()});
-  btnDel.addEventListener('click',function(){
-    if(!confirmTwice(btnDel,'Confirmar exclusão'))return;
-    atas.splice(cur,1);if(!atas.length)atas=[{}];latest();renderList();fillForm();changed();
+  sel.addEventListener('change',function(){
+    if(!sel.value)return;
+    if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+    cur=sel.value;disarm();fillForm(true);renderList();
   });
-  btnOpen.addEventListener('click',openFile);
-  btnSave.addEventListener('click',function(){disarm();save(true)});
+  btnNew.addEventListener('click',function(){
+    if(!connected)return;disarm();
+    if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+    var d=nextSunday();cur=newId();atas[cur]={data:d};pending[cur]={data:d};savePending();
+    renderList();fillForm(true);setStatus('Gravando…');schedule(0);
+  });
+  btnDel.addEventListener('click',function(){
+    if(!connected||!cur)return;
+    if(!armed){btnDel.textContent='Confirmar exclusão';btnDel.classList.add('warn');armed=setTimeout(disarm,5000);return}
+    disarm();
+    var id=cur;delete pending[id];savePending();delete atas[id];cur=order()[0]||null;renderList();fillForm(true);
+    setStatus('Excluindo…');
+    api({acao:'excluir',id:id}).then(function(j){apply(j.atas);setStatus('Ata excluída da planilha.')},function(e){fail(e,'Não foi possível excluir.')});
+  });
 
-  try{
-    var d=JSON.parse(localStorage.getItem(LS)||'null');
-    if(d&&Array.isArray(d.atas)&&d.atas.length){
-      atas=d.atas.filter(function(x){return x&&typeof x==='object'});if(!atas.length)atas=[{}];
-      cur=Math.min(Math.max(+d.cur||0,0),atas.length-1);dirty=!!d.dirty;
-      setStatus(dirty?'Rascunho deste aparelho restaurado; ainda não foi gravado no Excel.':'Última planilha usada neste aparelho. Abra a planilha do Bispado para ver a versão atual.');
-    }
-  }catch(e){}
+  setInterval(refresh,20000);
+  document.addEventListener('visibilitychange',refresh);
+  window.addEventListener('online',function(){if(hasPending())schedule(0);else refresh()});
+
   [].forEach.call(paper.querySelectorAll('input[type=time]'),enhance);
-  renderList();fillForm();
+  try{var p=JSON.parse(localStorage.getItem(LS_PEND)||'{}');if(p&&typeof p==='object'&&!Array.isArray(p))pending=p}catch(e){}
+  try{var c=JSON.parse(localStorage.getItem(LS_CFG)||'null');if(c&&c.senha)cfg={url:API_URL||c.url||'',senha:c.senha}}catch(e){}
+  lockPaper(true);renderList();fillForm(true);
+  showCfg('');
+  if(cfg.url&&cfg.senha){cfgBox.hidden=true;connect()}
+  else setStatus('Informe a conexão com a planilha para começar.');
 })();
 </script>
 </body>
