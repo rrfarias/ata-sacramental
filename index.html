@@ -45,8 +45,24 @@ input,button,select,textarea{font:inherit;color:inherit}
 .cfg label{font-weight:600;font-size:13px;display:flex;flex-direction:column;gap:3px}
 .cfg input{height:38px;padding:0 8px;border:1px solid var(--rule);border-radius:4px;font-size:16px;width:100%;min-width:0;background:#fff}
 .cfg .btn{align-self:flex-start}
-#cfg-msg{font-size:13px;color:#9c2b1e;min-height:1em}
+#cfg-msg,#del-msg{font-size:13px;color:#9c2b1e;min-height:1em}
+#status.err{color:#9c2b1e;font-weight:700}
+.ovl{position:fixed;inset:0;z-index:10;background:rgba(20,30,60,.5);display:flex;align-items:center;justify-content:center;padding:16px}
+.dlg{background:#fff;border:2px solid var(--navy);padding:14px 16px;max-width:380px;width:100%;display:flex;flex-direction:column;gap:10px}
+.dlg b{font-size:17px}.dlg p{margin:0}
+.dlg label{font-weight:600;font-size:13px;display:flex;flex-direction:column;gap:3px}
+.dlg input{height:38px;padding:0 8px;border:1px solid var(--rule);border-radius:4px;font-size:16px;width:100%;background:#fff}
+.dlg .row{display:flex;gap:8px;justify-content:flex-end}
 </style>
+<div class="ovl" id="del" hidden>
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="del-title">
+    <b id="del-title">Excluir ata</b>
+    <p id="del-text"></p>
+    <label for="del-pass">Senha do Bispado<input id="del-pass" type="password" autocomplete="off"></label>
+    <span id="del-msg" role="alert"></span>
+    <div class="row"><button class="btn ghost" id="del-cancel" type="button">Cancelar</button><button class="btn warn" id="del-go" type="button">Excluir ata</button></div>
+  </div>
+</div>
 <div class="cfg" id="cfg" hidden>
   <b>Conexão com a planilha do Bispado</b>
   <label id="cfg-url-row" for="cfg-url">Endereço do serviço (URL do App da Web)<input id="cfg-url" type="url" inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"></label>
@@ -281,12 +297,12 @@ td.tm::after{content:"\25BE";position:absolute;right:6px;top:50%;transform:trans
       while(rowCount(g)>cnt[g]){var t=$(g+'-table');t.deleteRow(t.rows.length-1);if(G[g].mid)$(G[g].mid).rowSpan=rowCount(g)+1}
     });
   }
-  var atas={},cur=null,pending={},cfg={url:API_URL,senha:''},connected=false,sending=false,timer=null,armed=null;
+  var atas={},cur=null,pending={},cfg={url:API_URL,senha:''},connected=false,sending=false,timer=null,localNew={},deleting=false;
   var HMAP={};buildCols({an:60,des:60,nc:60}).forEach(function(c){HMAP[c[1]]=c});
   var KMAP={};Object.keys(HMAP).forEach(function(h){KMAP[HMAP[h][0]]=HMAP[h]});
   var BASE=buildCols({an:G.an.min,des:G.des.min,nc:G.nc.min}).map(function(c){return c[1]});
 
-  function setStatus(t){statusEl.textContent=t}
+  function setStatus(t,err){statusEl.textContent=t;statusEl.classList.toggle('err',!!err)}
   function p2(n){return ('0'+n).slice(-2)}
   function hhmm(){var d=new Date();return p2(d.getHours())+':'+p2(d.getMinutes())}
   function nextSunday(){var d=new Date();d.setDate(d.getDate()+((7-d.getDay())%7));return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())}
@@ -332,20 +348,19 @@ td.tm::after{content:"\25BE";position:absolute;right:6px;top:50%;transform:trans
     if(cur)sel.value=cur;
     sel.disabled=!connected||!ids.length;btnNew.disabled=!connected;btnDel.disabled=!connected||!cur;
   }
-  function disarm(){if(!armed)return;clearTimeout(armed);armed=null;btnDel.textContent='Excluir';btnDel.classList.remove('warn')}
   function lockPaper(on){paper.inert=on;paper.style.opacity=on?'.55':''}
 
   /* ---- servidor ---- */
-  function api(body){
-    body.senha=cfg.senha;body.colunas=BASE;
+  function api(body,senha){
+    body.senha=senha==null?cfg.senha:senha;body.colunas=BASE;
     return fetch(cfg.url,{method:'POST',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)})
       .then(function(r){if(!r.ok)throw new Error('http');return r.json()})
       .then(function(j){if(!j||!j.ok){var e=new Error((j&&j.erro)||'erro');e.server=true;throw e}return j});
   }
   function apply(list){
-    var next={};
+    var next={},onServer={};
     (Array.isArray(list)?list:[]).forEach(function(a){
-      if(!a||typeof a.id!=='string')return;var f={},c=a.campos||{};
+      if(!a||typeof a.id!=='string')return;onServer[a.id]=true;var f={},c=a.campos||{};
       Object.keys(c).forEach(function(h){
         var d=HMAP[h];if(!d)return;var v=String(c[h]);
         v=d[2]==='date'?toIso(v):d[2]==='time'?toTime(v):v;
@@ -356,6 +371,9 @@ td.tm::after{content:"\25BE";position:absolute;right:6px;top:50%;transform:trans
     Object.keys(pending).forEach(function(id){
       if(!next[id])next[id]={};
       Object.keys(pending[id]).forEach(function(k){if(pending[id][k])next[id][k]=pending[id][k];else delete next[id][k]});
+    });
+    Object.keys(localNew).forEach(function(id){
+      if(onServer[id])delete localNew[id];else if(!next[id]&&atas[id])next[id]=atas[id];
     });
     atas=next;
     if(cur&&!atas[cur])cur=null;
@@ -374,7 +392,7 @@ td.tm::after{content:"\25BE";position:absolute;right:6px;top:50%;transform:trans
   function flush(){
     clearTimeout(timer);
     if(!connected||!hasPending())return;
-    if(sending){schedule(400);return}
+    if(sending||deleting){schedule(400);return}
     var id=Object.keys(pending)[0],snap=Object.assign({},pending[id]),campos={};
     Object.keys(snap).forEach(function(k){var d=KMAP[k];if(d)campos[d[1]]=d[2]==='date'?isoToBr(snap[k]):snap[k]});
     sending=true;setStatus('Gravando…');
@@ -421,7 +439,14 @@ td.tm::after{content:"\25BE";position:absolute;right:6px;top:50%;transform:trans
   paper.addEventListener('input',function(ev){
     var el=ev.target;if(!el||(el.tagName!=='INPUT'&&el.tagName!=='TEXTAREA')||!el.id||!connected)return;
     if(el.tagName==='TEXTAREA'){if(/[\r\n]/.test(el.value))el.value=el.value.replace(/\s*[\r\n]+\s*/g,' ');grow(el)}
-    if(!cur){cur=newId();atas[cur]={}}
+    if(el.id==='data'&&el.value){
+      var dup=Object.keys(atas).some(function(id){return id!==cur&&atas[id].data===el.value});
+      if(dup){
+        var br=isoToBr(el.value);el.value=(cur&&atas[cur]&&atas[cur].data)||'';
+        setStatus('Já existe uma ata em '+br+'. Escolha outra data ou abra essa ata em "Ata de".',true);return;
+      }
+    }
+    if(!cur){cur=newId();atas[cur]={};localNew[cur]=true}
     var f=atas[cur];if(el.value)f[el.id]=el.value;else delete f[el.id];
     (pending[cur]=pending[cur]||{})[el.id]=el.value;savePending();
     if(el.id==='data')renderList();
@@ -443,22 +468,43 @@ td.tm::after{content:"\25BE";position:absolute;right:6px;top:50%;transform:trans
   sel.addEventListener('change',function(){
     if(!sel.value)return;
     if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
-    cur=sel.value;disarm();fillForm(true);renderList();
+    cur=sel.value;fillForm(true);renderList();
   });
   btnNew.addEventListener('click',function(){
-    if(!connected)return;disarm();
+    if(!connected)return;
     if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
-    var d=nextSunday();cur=newId();atas[cur]={data:d};pending[cur]={data:d};savePending();
-    renderList();fillForm(true);setStatus('Gravando…');schedule(0);
+    cur=newId();atas[cur]={};localNew[cur]=true;
+    renderList();fillForm(true);setStatus('Nova ata em branco. Escolha a data para começar.');
   });
+  var dlg=$('del'),delPass=$('del-pass'),delMsg=$('del-msg'),delGo=$('del-go'),delId=null;
+  function closeDel(){dlg.hidden=true;delId=null;delPass.value='';delGo.disabled=false}
   btnDel.addEventListener('click',function(){
     if(!connected||!cur)return;
-    if(!armed){btnDel.textContent='Confirmar exclusão';btnDel.classList.add('warn');armed=setTimeout(disarm,5000);return}
-    disarm();
-    var id=cur;delete pending[id];savePending();delete atas[id];cur=order()[0]||null;renderList();fillForm(true);
-    setStatus('Excluindo…');
-    api({acao:'excluir',id:id}).then(function(j){apply(j.atas);setStatus('Ata excluída da planilha.')},function(e){fail(e,'Não foi possível excluir.')});
+    delId=cur;
+    $('del-text').textContent='Excluir a ata '+(atas[cur].data?'de '+isoToBr(atas[cur].data):'sem data')+'? Ela será apagada da planilha para todo o Bispado e não poderá ser recuperada.';
+    delMsg.textContent='';delPass.value='';dlg.hidden=false;delPass.focus();
   });
+  function doDelete(){
+    var id=delId,senha=delPass.value;if(!id)return;
+    if(!senha){delMsg.textContent='Digite a senha do Bispado para confirmar.';return}
+    delGo.disabled=true;delMsg.textContent='Excluindo…';
+    if(sending){setTimeout(doDelete,300);return}
+    deleting=true;clearTimeout(timer);
+    api({acao:'excluir',id:id},senha).then(function(j){
+      deleting=false;delete pending[id];savePending();delete localNew[id];delete atas[id];
+      if(cur===id)cur=null;
+      closeDel();apply(j.atas);fillForm(true);setStatus('Ata excluída da planilha.');
+      if(hasPending())schedule(0);
+    },function(e){
+      deleting=false;delGo.disabled=false;
+      delMsg.textContent=e&&e.server&&e.message==='senha'?'Senha incorreta. A ata não foi excluída.':'Não foi possível excluir. Verifique a internet e tente de novo.';
+      if(hasPending())schedule(0);
+    });
+  }
+  delGo.addEventListener('click',doDelete);
+  $('del-cancel').addEventListener('click',closeDel);
+  delPass.addEventListener('keydown',function(ev){if(ev.key==='Enter')doDelete();if(ev.key==='Escape')closeDel()});
+  dlg.addEventListener('click',function(ev){if(ev.target===dlg&&!delGo.disabled)closeDel()});
 
   setInterval(refresh,20000);
   document.addEventListener('visibilitychange',refresh);
