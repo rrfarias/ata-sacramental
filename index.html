@@ -109,6 +109,8 @@ td.mid{text-align:center;font-weight:700;text-transform:uppercase;font-size:13px
 .add{align-self:flex-end;width:36px;height:28px;border:1px solid var(--navy);border-radius:4px;background:#fff;color:var(--navy);font-size:19px;font-weight:700;line-height:1;cursor:pointer}
 .add:hover{background:var(--head)}
 .paper td input[type=date]{padding:2px 1px}
+.paper.blocked :disabled{background:#eceef2;cursor:not-allowed}
+.paper.blocked .add:disabled{opacity:.45}
 td.tm{position:relative}
 .paper td.tm input{padding-right:20px}
 td.tm select{position:absolute;right:0;top:0;width:24px;height:100%;border:0;background:transparent;color:transparent;-webkit-appearance:none;appearance:none;cursor:pointer;font-size:16px}
@@ -297,12 +299,12 @@ td.tm::after{content:"\25BE";position:absolute;right:6px;top:50%;transform:trans
       while(rowCount(g)>cnt[g]){var t=$(g+'-table');t.deleteRow(t.rows.length-1);if(G[g].mid)$(G[g].mid).rowSpan=rowCount(g)+1}
     });
   }
-  var atas={},cur=null,pending={},cfg={url:API_URL,senha:''},connected=false,sending=false,timer=null,localNew={},deleting=false;
+  var atas={},cur=null,pending={},cfg={url:API_URL,senha:''},connected=false,sending=false,timer=null,localNew={},deleting=false,blocked=false;
   var HMAP={};buildCols({an:60,des:60,nc:60}).forEach(function(c){HMAP[c[1]]=c});
   var KMAP={};Object.keys(HMAP).forEach(function(h){KMAP[HMAP[h][0]]=HMAP[h]});
   var BASE=buildCols({an:G.an.min,des:G.des.min,nc:G.nc.min}).map(function(c){return c[1]});
 
-  function setStatus(t,err){statusEl.textContent=t;statusEl.classList.toggle('err',!!err)}
+  function setStatus(t,err){if(blocked&&!err)return;statusEl.textContent=t;statusEl.classList.toggle('err',!!err)}
   function p2(n){return ('0'+n).slice(-2)}
   function hhmm(){var d=new Date();return p2(d.getHours())+':'+p2(d.getMinutes())}
   function nextSunday(){var d=new Date();d.setDate(d.getDate()+((7-d.getDay())%7));return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())}
@@ -324,16 +326,22 @@ td.tm::after{content:"\25BE";position:absolute;right:6px;top:50%;transform:trans
   function grow(el){el.style.height='auto';var h=el.scrollHeight;if(h>0)el.style.height=Math.max(28,h+1)+'px'}
   function growNow(){[].forEach.call(paper.querySelectorAll('textarea'),grow)}
   function growAll(){growNow();if(window.requestAnimationFrame)requestAnimationFrame(growNow);setTimeout(growNow,300)}
+  function setBlocked(on){
+    blocked=on;paper.classList.toggle('blocked',on);
+    [].forEach.call(paper.querySelectorAll('input,textarea,select,button'),function(el){if(el.id!=='data')el.disabled=on});
+  }
   function fillForm(force){
+    if(force)blocked=false;
     var f=(cur&&atas[cur])||{},pend=(cur&&pending[cur])||{};
     var cnt=needed(f);
     if(!force)Object.keys(G).forEach(function(g){cnt[g]=Math.max(cnt[g],rowCount(g))});
     setRows(cnt);
     [].forEach.call(paper.querySelectorAll('input,textarea'),function(el){
       if(!force&&(document.activeElement===el||el.id in pend))return;
+      if(blocked&&el.id==='data')return;
       var v=typeof f[el.id]==='string'?f[el.id]:'';if(el.value!==v)el.value=v;
     });
-    growAll();
+    setBlocked(blocked);growAll();
   }
   function order(){
     return Object.keys(atas).sort(function(x,y){
@@ -439,12 +447,14 @@ td.tm::after{content:"\25BE";position:absolute;right:6px;top:50%;transform:trans
   paper.addEventListener('input',function(ev){
     var el=ev.target;if(!el||(el.tagName!=='INPUT'&&el.tagName!=='TEXTAREA')||!el.id||!connected)return;
     if(el.tagName==='TEXTAREA'){if(/[\r\n]/.test(el.value))el.value=el.value.replace(/\s*[\r\n]+\s*/g,' ');grow(el)}
-    if(el.id==='data'&&el.value){
-      var dup=Object.keys(atas).some(function(id){return id!==cur&&atas[id].data===el.value});
+    if(el.id==='data'){
+      var dup=!!el.value&&Object.keys(atas).some(function(id){return id!==cur&&atas[id].data===el.value});
       if(dup){
-        var br=isoToBr(el.value);el.value=(cur&&atas[cur]&&atas[cur].data)||'';
-        setStatus('Já existe uma ata em '+br+'. Escolha outra data ou abra essa ata em "Ata de".',true);return;
+        setBlocked(true);
+        setStatus('Já existe uma ata em '+isoToBr(el.value)+'. A edição está bloqueada: escolha outra data ou abra essa ata em "Ata de".',true);
+        return;
       }
+      if(blocked)setBlocked(false);
     }
     if(!cur){cur=newId();atas[cur]={};localNew[cur]=true}
     var f=atas[cur];if(el.value)f[el.id]=el.value;else delete f[el.id];
@@ -468,7 +478,7 @@ td.tm::after{content:"\25BE";position:absolute;right:6px;top:50%;transform:trans
   sel.addEventListener('change',function(){
     if(!sel.value)return;
     if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
-    cur=sel.value;fillForm(true);renderList();
+    cur=sel.value;fillForm(true);renderList();setStatus('Ata '+(atas[cur]&&atas[cur].data?'de '+isoToBr(atas[cur].data):'sem data')+' aberta.');
   });
   btnNew.addEventListener('click',function(){
     if(!connected)return;
