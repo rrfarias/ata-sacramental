@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ata do Conselho da Ala</title>
+<style>
+/* Plano: folha de papel única (tema claro fixo), barras azul-marinho, rótulos laterais em castanho, como a ata impressa. */
+:root{color-scheme:light;--ink:#1c2740;--navy:#1f3a68;--rule:#3d4f73;--side:#8a3a2a;--paper:#fff;--desk:#e6e9ef;--head:#dfe3ea;--focus:#fff3c4;
+--line:#aab3c5;--gold:#946a1e;
+--font:"Helvetica Neue",Helvetica,Arial,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--desk);color:var(--ink);font:400 14px/1.3 var(--font);padding:12px 16px 40px}
+input,button,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid #c98a00;outline-offset:1px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.bar-top{max-width:860px;margin:0 auto 10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bar-top label{font-weight:600}
+.bar-top select{flex:1 1 150px;min-width:0;max-width:220px;height:36px;padding:0 8px;border:1px solid var(--rule);border-radius:4px;background:#fff;font-size:16px}
+.btn{height:36px;padding:0 14px;border:1px solid var(--navy);border-radius:4px;background:var(--navy);color:#fff;font-weight:600;cursor:pointer}
+.btn.ghost{background:#fff;color:var(--navy)}
+.btn.warn{background:#9c2b1e;border-color:#9c2b1e;color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+#status{flex:1 1 100%;font-size:13px;color:#4a5670}
+[hidden]{display:none!important}
+</style>
+<div class="bar-top">
+  <label for="ata-select">Ata de</label>
+  <select id="ata-select" disabled><option>Carregando…</option></select>
+  <button class="btn" id="btn-new" type="button" disabled>Nova ata</button>
+  <button class="btn ghost" id="btn-del" type="button" disabled>Excluir</button>
+  <button class="btn ghost" id="btn-cfg" type="button">Conexão</button>
+  <span id="status" role="status">Conectando…</span>
+</div>
+<style>
+.cfg{max-width:860px;margin:0 auto 10px;background:#fff;border:1.5px solid var(--navy);padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.cfg b{font-size:15px}
+.cfg label{font-weight:600;font-size:13px;display:flex;flex-direction:column;gap:3px}
+.cfg input{height:38px;padding:0 8px;border:1px solid var(--rule);border-radius:4px;font-size:16px;width:100%;min-width:0;background:#fff}
+.cfg .btn{align-self:flex-start}
+#cfg-msg,#del-msg{font-size:13px;color:#9c2b1e;min-height:1em}
+#status.err{color:#9c2b1e;font-weight:700}
+.ovl{position:fixed;inset:0;z-index:10;background:rgba(20,30,60,.5);display:flex;align-items:center;justify-content:center;padding:16px}
+.dlg{background:#fff;border:2px solid var(--navy);padding:14px 16px;max-width:380px;width:100%;display:flex;flex-direction:column;gap:10px}
+.dlg b{font-size:17px}.dlg p{margin:0}
+.dlg label{font-weight:600;font-size:13px;display:flex;flex-direction:column;gap:3px}
+.dlg input{height:38px;padding:0 8px;border:1px solid var(--rule);border-radius:4px;font-size:16px;width:100%;background:#fff}
+.dlg .row{display:flex;gap:8px;justify-content:flex-end}
+</style>
+<div class="ovl" id="del" hidden>
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="del-title">
+    <b id="del-title">Excluir ata</b>
+    <p id="del-text"></p>
+    <label for="del-pass">Senha do Bispado<input id="del-pass" type="password" autocomplete="off"></label>
+    <span id="del-msg" role="alert"></span>
+    <div class="row"><button class="btn ghost" id="del-cancel" type="button">Cancelar</button><button class="btn warn" id="del-go" type="button">Excluir ata</button></div>
+  </div>
+</div>
+<div class="cfg" id="cfg" hidden>
+  <b>Conexão com a planilha do Bispado</b>
+  <label id="cfg-url-row" for="cfg-url">Endereço do serviço (URL do App da Web)<input id="cfg-url" type="url" inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"></label>
+  <label for="cfg-pass">Senha do Bispado<input id="cfg-pass" type="password" autocomplete="current-password"></label>
+  <button class="btn" id="cfg-go" type="button">Conectar</button>
+  <span id="cfg-msg" role="alert"></span>
+</div>
+
+<style>
+.paper{max-width:860px;margin:0 auto;background:var(--paper);box-shadow:0 2px 10px rgba(20,30,60,.18)}
+.top{background:var(--navy);color:#fff;padding:16px 28px 12px}
+.top h1{margin:0;font-size:20px;text-transform:uppercase;letter-spacing:.01em;text-wrap:balance}
+.top .ward{font-size:15px;font-weight:700;text-transform:uppercase;margin-top:3px}
+.top .sub{display:flex;flex-wrap:wrap;gap:6px 24px;justify-content:space-between;align-items:flex-end;font-size:11px;margin-top:10px}
+.top .estaca{display:flex;align-items:flex-end;gap:6px;flex:1 1 220px;max-width:330px;font-size:12px}
+.top .estaca textarea{color:#fff;border-bottom:1px solid rgba(255,255,255,.7)}
+.top .estaca textarea:focus{background:rgba(255,255,255,.16)}
+.in{padding:16px 28px 22px}
+.paper input,.paper textarea{width:100%;min-width:0;border:0;background:transparent;font-size:16px;border-radius:0}
+.paper input:not([type=checkbox]),.paper textarea{height:28px;padding:4px 3px 3px}
+.paper textarea{display:block;resize:none;overflow:hidden;field-sizing:content;line-height:1.25;min-height:28px;overflow-wrap:anywhere}
+.paper input:focus,.paper textarea:focus{background-color:var(--focus);outline:none}
+.paper input:disabled,.paper textarea:disabled{color:var(--ink);-webkit-text-fill-color:var(--ink);opacity:1}
+.fld{min-width:0}
+.fld label,.r3.hd b{display:block;font-size:11.5px;color:#4a5670}
+.fld textarea,.fld input:not(.dp){border-bottom:1px solid var(--line)}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 16px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 60px}
+.span2{grid-column:span 2}
+.hrs{display:flex;align-items:flex-end;gap:6px}.hrs>span{flex:1 1 0;min-width:0;display:block}.hrs b{padding-bottom:5px;font-weight:400}
+.band{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 12px;background:var(--navy);color:#fff;margin:22px 0 10px;padding:4px 8px;font-size:12px;text-transform:uppercase;letter-spacing:.02em}
+.band small{font-size:11px;text-transform:none;letter-spacing:0}
+.band i{font-size:10px;font-weight:400;text-transform:none;letter-spacing:0}
+.it{font-style:italic;font-size:11.5px;color:#4a5670;margin:8px 0 6px}
+.cks{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px 8px;margin-bottom:6px}
+.ck{display:flex;gap:6px;align-items:flex-start;font-size:12px;line-height:1.2;cursor:pointer}
+.paper .ck input{flex:none;width:18px;height:18px;margin:0;accent-color:var(--navy)}
+.paper textarea.long{height:auto;line-height:24px;padding:0 3px;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 23px,var(--line) 23px,var(--line) 24px)}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.card{border:1px solid #b9c0cf;padding:8px 10px 10px;min-width:0}
+.card h3{margin:0 0 2px;font-size:12.5px;color:var(--ink)}
+.card h3.gold{color:var(--gold)}
+.card p{margin:0 0 4px;font-size:10.5px;font-style:italic;color:#4a5670}
+.r3{display:grid;gap:4px 16px;margin-bottom:8px}
+.r3.at{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)}
+.r3.dc{grid-template-columns:minmax(0,2.4fr) minmax(0,1fr) 150px}
+.r3.hd{margin-bottom:0}.r3.hd b{color:var(--ink)}
+.add{display:block;margin:2px 0 0 auto;width:36px;height:28px;border:1px solid var(--navy);border-radius:4px;background:#fff;color:var(--navy);font-size:19px;font-weight:700;line-height:1;cursor:pointer}
+.add:hover{background:var(--head)}
+.end{margin-top:14px;padding-top:12px;border-top:1.5px solid var(--navy)}
+.sign{margin-top:14px}
+.conf{font-size:10.5px;color:#4a5670;margin:16px 0 0}
+.foot{display:flex;justify-content:space-between;gap:12px;font-size:10px;color:#7a8499;margin:18px 0 0}
+.paper.blocked :disabled{background-color:#eceef2;cursor:not-allowed}
+.paper.blocked .add:disabled{opacity:.45}
+.dw,.tm{position:relative;display:block}
+.paper .dw input:not(.dp),.paper .tm input{padding-right:24px}
+.dw::after{content:"";position:absolute;right:5px;top:50%;width:15px;height:15px;transform:translateY(-50%);pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%231f3a68' stroke-width='1.4'%3E%3Crect x='1.7' y='3' width='12.6' height='11.3' rx='1.5'/%3E%3Cpath d='M1.7 6.5h12.6M5 1.2v3M11 1.2v3'/%3E%3C/svg%3E") center/contain no-repeat}
+.paper input.dp{position:absolute;right:0;top:0;width:28px;height:100%;padding:0;border:0;opacity:0;cursor:pointer}
+.paper input.dp::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;cursor:pointer}
+.tm select{position:absolute;right:0;top:0;width:24px;height:100%;border:0;background:transparent;color:transparent;-webkit-appearance:none;appearance:none;cursor:pointer;font-size:16px}
+.tm select option{color:#1c2740}
+.tm::after{content:"\25BE";position:absolute;right:6px;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--navy);font-size:13px}
+@media (max-width:600px){
+  body{padding:8px 16px 32px}
+  .top{padding:12px 14px 10px}.top h1{font-size:17px}
+  .in{padding:12px 14px 18px}
+  .g3,.g2,.cards{grid-template-columns:minmax(0,1fr)}
+  .g2{gap:12px}
+  .span2{grid-column:auto}
+  .cks{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .r3.at{grid-template-columns:minmax(0,1fr);border-bottom:1px dashed #b9c0cf;padding-bottom:8px}
+  .r3.dc{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 112px;gap:4px 8px}
+  .r3.dc .dw input:not(.dp){font-size:13px;padding-right:18px}
+  .r3.dc .dw::after{right:2px;width:13px;height:13px}
+}
+</style>
+<noscript><p style="max-width:860px;margin:0 auto 10px;padding:10px 12px;background:#fff3c4;border:1px solid #c98a00;font-weight:600">Esta é só uma pré-visualização: os botões, a quebra de texto e a gravação na planilha não funcionam aqui. Abra a ata em um navegador (Safari ou Chrome) a partir de um link.</p></noscript>
+<main class="paper" id="paper">
+<header class="top">
+  <h1>Ata da Reunião de Conselho da Ala</h1>
+  <div class="ward">Ala Parque Pinheiros</div>
+  <div class="sub"><i>A Igreja de Jesus Cristo dos Santos dos Últimos Dias &nbsp;|&nbsp; Manual Geral, seção 29.2.5 – Reunião de Conselho da Ala</i><span class="estaca"><label for="estaca">Estaca:</label><textarea rows="1" id="estaca"></textarea></span></div>
+</header>
+<div class="in">
+  <div class="g3">
+    <div class="fld"><label for="data">Data da reunião</label><input type="date" id="data"></div>
+    <div class="fld"><label for="hora_inicio">Horário (início – término)</label><div class="hrs"><span><input type="time" id="hora_inicio" aria-label="Horário de início"></span><b>–</b><span><input type="time" id="hora_fim" aria-label="Horário de término"></span></div></div>
+    <div class="fld "><label for="local">Local</label><textarea rows="1" id="local"></textarea></div>
+    <div class="fld "><label for="presidiu">Presidiu</label><textarea rows="1" id="presidiu"></textarea></div><div class="fld "><label for="conduziu">Conduziu</label><textarea rows="1" id="conduziu"></textarea></div><div class="fld "><label for="secretario">Secretário(a) / responsável pela ata</label><textarea rows="1" id="secretario"></textarea></div>
+    <div class="fld "><label for="oracao_inicial">Oração inicial</label><textarea rows="1" id="oracao_inicial"></textarea></div><div class="fld span2"><label for="pensamento">Pensamento espiritual / mensagem de abertura</label><textarea rows="1" id="pensamento"></textarea></div>
+  </div>
+
+  <h2 class="band"><span>Participantes <small>(Manual Geral 29.2.5)</small></span></h2>
+  <p class="it">Membros regulares do conselho:</p>
+  <div class="cks"><label class="ck"><input type="checkbox" id="p_bispo"><span>Bispo</span></label><label class="ck"><input type="checkbox" id="p_c1"><span>1º Conselheiro</span></label><label class="ck"><input type="checkbox" id="p_c2"><span>2º Conselheiro</span></label><label class="ck"><input type="checkbox" id="p_secexec"><span>Secretário Executivo</span></label><label class="ck"><input type="checkbox" id="p_secala"><span>Secretário da Ala</span></label><label class="ck"><input type="checkbox" id="p_qe"><span>Pres. Quórum de Élderes</span></label><label class="ck"><input type="checkbox" id="p_ss"><span>Presidente da Sociedade de Socorro</span></label><label class="ck"><input type="checkbox" id="p_mocas"><span>Presidente das Moças</span></label><label class="ck"><input type="checkbox" id="p_prim"><span>Presidente da Primária</span></label><label class="ck"><input type="checkbox" id="p_ed"><span>Presidente da Escola Dominical</span></label></div>
+  <p class="it">Convidados pelo bispo (conforme necessidade):</p>
+  <div class="cks"><label class="ck"><input type="checkbox" id="c_missao"><span>Líder Missionário da Ala</span></label><label class="ck"><input type="checkbox" id="c_templo"><span>Líder de Templo e História da Família</span></label><label class="ck"><input type="checkbox" id="c_musica"><span>Coordenador de Música da Ala</span></label><label class="ck"><input type="checkbox" id="c_jas"><span>Comitê de Jovens Adultos Solteiros</span></label><label class="ck"><input type="checkbox" id="c_mti"><span>Missionários de tempo integral</span></label></div>
+
+  <h2 class="band"><span>Relatos breves de designações da reunião anterior</span></h2>
+  <textarea class="long" rows="3" style="min-height:72px" id="relatos_ant" maxlength="8000" aria-label="Relatos breves de designações da reunião anterior"></textarea>
+
+  <h2 class="band"><span>Temas de discussão</span><i>Nem todos precisam ser tratados em cada reunião – priorizar conforme necessidade (29.2.5)</i></h2>
+  <div class="cards"><div class="card"><h3 class="gold">1. VIVER O EVANGELHO DE JESUS CRISTO</h3><p>Fé, ordenanças salvadoras, guarda de convênios dos membros da ala.</p><textarea class="long" rows="8" style="min-height:192px" id="t1" maxlength="8000" aria-label="1. VIVER O EVANGELHO DE JESUS CRISTO"></textarea></div><div class="card"><h3 class="gold">2. CUIDAR DOS NECESSITADOS</h3><p>Recursos e habilidades para abençoar indivíduos/famílias; autossuficiência (cap. 22).</p><textarea class="long" rows="8" style="min-height:192px" id="t2" maxlength="8000" aria-label="2. CUIDAR DOS NECESSITADOS"></textarea></div><div class="card"><h3 class="gold">3. CONVIDAR TODOS A RECEBER O EVANGELHO</h3><p>Investigadores, membros novos/reativados; formas de compartilhar o evangelho (cap. 23).</p><textarea class="long" rows="8" style="min-height:192px" id="t3" maxlength="8000" aria-label="3. CONVIDAR TODOS A RECEBER O EVANGELHO"></textarea></div><div class="card"><h3 class="gold">4. UNIR FAMÍLIAS PARA A ETERNIDADE</h3><p>Preparação para o templo, recomendação, trabalho de templo e história da família (cap. 25).</p><textarea class="long" rows="8" style="min-height:192px" id="t4" maxlength="8000" aria-label="4. UNIR FAMÍLIAS PARA A ETERNIDADE"></textarea></div></div>
+
+  <h2 class="band"><span>Crianças e jovens sem apoio do evangelho em casa – acompanhamento</span></h2>
+  <textarea class="long" rows="5" style="min-height:120px" id="criancas" maxlength="8000" aria-label="Crianças e jovens sem apoio do evangelho em casa"></textarea>
+  <p class="foot"><i>Ala Parque Pinheiros — Ata da Reunião de Conselho da Ala</i><i>Página 1 de 2 — Frente</i></p>
+</div>
+
+<header class="top">
+  <h1>Ata da Reunião de Conselho da Ala</h1>
+  <div class="ward">Relatos das organizações e encaminhamentos</div>
+  <div class="sub"><i>A Igreja de Jesus Cristo dos Santos dos Últimos Dias &nbsp;|&nbsp; Manual Geral, seção 29.2.5 – Reunião de Conselho da Ala</i><span class="estaca">Data: <b id="data2">____ / ____ / ________</b></span></div>
+</header>
+<div class="in">
+  <h2 class="band"><span>Relatos e necessidades das organizações</span><i>Necessidades, membros a acompanhar, ordenanças, ministração e sugestões</i></h2>
+  <div class="cards"><div class="card"><h3 class="">Bispado</h3><textarea class="long" rows="5" style="min-height:120px" id="o_bispado" maxlength="8000" aria-label="Bispado"></textarea></div><div class="card"><h3 class="">Quórum de Élderes</h3><textarea class="long" rows="5" style="min-height:120px" id="o_qe" maxlength="8000" aria-label="Quórum de Élderes"></textarea></div><div class="card"><h3 class="">Sociedade de Socorro</h3><textarea class="long" rows="5" style="min-height:120px" id="o_ss" maxlength="8000" aria-label="Sociedade de Socorro"></textarea></div><div class="card"><h3 class="">Moças</h3><textarea class="long" rows="5" style="min-height:120px" id="o_mocas" maxlength="8000" aria-label="Moças"></textarea></div><div class="card"><h3 class="">Primária</h3><textarea class="long" rows="5" style="min-height:120px" id="o_prim" maxlength="8000" aria-label="Primária"></textarea></div><div class="card"><h3 class="">Escola Dominical</h3><textarea class="long" rows="5" style="min-height:120px" id="o_ed" maxlength="8000" aria-label="Escola Dominical"></textarea></div></div>
+
+  <h2 class="band"><span>Outros relatos <small>(Missionário da Ala · Templo e História da Família · Jovens Adultos Solteiros · Missionários)</small></span></h2>
+  <textarea class="long" rows="3" style="min-height:72px" id="outros" maxlength="8000" aria-label="Outros relatos"></textarea>
+
+  <h2 class="band"><span>Planejamento de atividades da ala</span></h2>
+  <div id="at-rows"><div class="r3 at"><div class="fld"><label for="at1_evento">Atividade / evento</label><textarea rows="1" id="at1_evento"></textarea></div><div class="fld"><label for="at1_data">Data proposta</label><input type="date" id="at1_data"></div><div class="fld"><label for="at1_org">Organização responsável</label><textarea rows="1" id="at1_org"></textarea></div></div><div class="r3 at"><div class="fld"><label for="at2_evento">Atividade / evento</label><textarea rows="1" id="at2_evento"></textarea></div><div class="fld"><label for="at2_data">Data proposta</label><input type="date" id="at2_data"></div><div class="fld"><label for="at2_org">Organização responsável</label><textarea rows="1" id="at2_org"></textarea></div></div></div>
+  <button class="add" type="button" data-add="at" aria-label="Adicionar linha de atividade" title="Adicionar linha">+</button>
+
+  <h2 class="band"><span>Decisões, designações e próximos passos</span></h2>
+  <div class="r3 dc hd"><b>Ação / decisão</b><b>Responsável</b><b>Prazo</b></div>
+  <div id="dc-rows"><div class="r3 dc"><div class="fld"><textarea rows="1" id="dc1_acao" aria-label="Decisão 1, ação / decisão"></textarea></div><div class="fld"><textarea rows="1" id="dc1_resp" aria-label="Decisão 1, responsável"></textarea></div><div class="fld"><input type="date" id="dc1_prazo" aria-label="Decisão 1, prazo"></div></div><div class="r3 dc"><div class="fld"><textarea rows="1" id="dc2_acao" aria-label="Decisão 2, ação / decisão"></textarea></div><div class="fld"><textarea rows="1" id="dc2_resp" aria-label="Decisão 2, responsável"></textarea></div><div class="fld"><input type="date" id="dc2_prazo" aria-label="Decisão 2, prazo"></div></div><div class="r3 dc"><div class="fld"><textarea rows="1" id="dc3_acao" aria-label="Decisão 3, ação / decisão"></textarea></div><div class="fld"><textarea rows="1" id="dc3_resp" aria-label="Decisão 3, responsável"></textarea></div><div class="fld"><input type="date" id="dc3_prazo" aria-label="Decisão 3, prazo"></div></div><div class="r3 dc"><div class="fld"><textarea rows="1" id="dc4_acao" aria-label="Decisão 4, ação / decisão"></textarea></div><div class="fld"><textarea rows="1" id="dc4_resp" aria-label="Decisão 4, responsável"></textarea></div><div class="fld"><input type="date" id="dc4_prazo" aria-label="Decisão 4, prazo"></div></div></div>
+  <button class="add" type="button" data-add="dc" aria-label="Adicionar linha de decisão" title="Adicionar linha">+</button>
+
+  <h2 class="band"><span>Observações gerais</span></h2>
+  <textarea class="long" rows="3" style="min-height:72px" id="obs" maxlength="8000" aria-label="Observações gerais"></textarea>
+
+  <div class="g2 end"><div class="fld"><label for="proxima">Próxima reunião de conselho da ala</label><input type="date" id="proxima"></div><div class="fld "><label for="encerramento">Encerramento / oração final</label><textarea rows="1" id="encerramento"></textarea></div></div>
+  <div class="g2 sign"><div class="fld "><label for="ass_bispo">Assinatura do Bispo</label><textarea rows="1" id="ass_bispo"></textarea></div><div class="fld "><label for="ass_sec">Assinatura do(a) Secretário(a)</label><textarea rows="1" id="ass_sec"></textarea></div></div>
+  <p class="conf"><i>Confidencialidade: informações pessoais ou sensíveis compartilhadas devem ser mantidas em sigilo pelos membros do conselho (Manual Geral 4.4.6).</i></p>
+  <p class="foot"><i>Ala Parque Pinheiros — Ata da Reunião de Conselho da Ala</i><i>Página 2 de 2 — Verso</i></p>
+</div>
+</main>
+<script>
+(function(){
+  /* Se quiser fixar o endereço do serviço para todos, cole a URL do App da Web entre as aspas. */
+  var API_URL='';
+
+  var $=function(id){return document.getElementById(id)};
+  var paper=$('paper'),sel=$('ata-select'),statusEl=$('status'),btnNew=$('btn-new'),btnDel=$('btn-del'),btnCfg=$('btn-cfg');
+  var cfgBox=$('cfg'),cfgUrl=$('cfg-url'),cfgPass=$('cfg-pass'),cfgGo=$('cfg-go'),cfgMsg=$('cfg-msg');
+  var LS_CFG='ata-conselho-conexao',LS_PEND='ata-conselho-pendente';
+  var G={
+    at:{min:2,name:'Atividade',labels:true,cols:[['evento','Atividade / evento'],['data','Data proposta','date'],['org','Organização responsável']]},
+    dc:{min:4,name:'Decisão',cols:[['acao','Ação / decisão'],['resp','Responsável'],['prazo','Prazo','date']]}
+  };
+  function mins(n){var c={};Object.keys(G).forEach(function(g){c[g]=n||G[g].min});return c}
+  function buildCols(cnt){
+    var C=[['estaca','Estaca'],['data','Data da reunião','date'],['hora_inicio','Horário - início','time'],['hora_fim','Horário - término','time'],['local','Local'],['presidiu','Presidiu'],['conduziu','Conduziu'],['secretario','Secretário(a) / responsável pela ata'],['oracao_inicial','Oração inicial'],['pensamento','Pensamento espiritual / mensagem de abertura'],['p_bispo','Presente - Bispo','check'],['p_c1','Presente - 1º Conselheiro','check'],['p_c2','Presente - 2º Conselheiro','check'],['p_secexec','Presente - Secretário Executivo','check'],['p_secala','Presente - Secretário da Ala','check'],['p_qe','Presente - Pres. Quórum de Élderes','check'],['p_ss','Presente - Presidente da Sociedade de Socorro','check'],['p_mocas','Presente - Presidente das Moças','check'],['p_prim','Presente - Presidente da Primária','check'],['p_ed','Presente - Presidente da Escola Dominical','check'],['c_missao','Convidado - Líder Missionário da Ala','check'],['c_templo','Convidado - Líder de Templo e História da Família','check'],['c_musica','Convidado - Coordenador de Música da Ala','check'],['c_jas','Convidado - Comitê de Jovens Adultos Solteiros','check'],['c_mti','Convidado - Missionários de tempo integral','check'],['relatos_ant','Relatos de designações da reunião anterior','long'],['t1','Tema 1. Viver o evangelho de Jesus Cristo','long'],['t2','Tema 2. Cuidar dos necessitados','long'],['t3','Tema 3. Convidar todos a receber o evangelho','long'],['t4','Tema 4. Unir famílias para a eternidade','long'],['criancas','Crianças e jovens sem apoio do evangelho em casa','long'],['o_bispado','Relato - Bispado','long'],['o_qe','Relato - Quórum de Élderes','long'],['o_ss','Relato - Sociedade de Socorro','long'],['o_mocas','Relato - Moças','long'],['o_prim','Relato - Primária','long'],['o_ed','Relato - Escola Dominical','long'],['outros','Outros relatos','long']];
+    function grp(g){for(var n=1;n<=cnt[g];n++)G[g].cols.forEach(function(c){C.push([g+n+'_'+c[0],G[g].name+' '+n+' - '+c[1],c[2]])})}
+    grp('at');grp('dc');
+    return C.concat([['obs','Observações gerais','long'],['proxima','Próxima reunião de conselho da ala','date'],['encerramento','Encerramento / oração final'],['ass_bispo','Assinatura do Bispo'],['ass_sec','Assinatura do(a) Secretário(a)']]);
+  }
+  function needed(f){
+    var cnt=mins();
+    Object.keys(f).forEach(function(k){var m=/^(at|dc)(\d+)_/.exec(k);if(m&&f[k]&&+m[2]>cnt[m[1]])cnt[m[1]]=Math.min(+m[2],60)});
+    return cnt;
+  }
+  function enhance(inp){
+    inp.type='text';inp.inputMode='numeric';inp.placeholder='hh:mm';inp.maxLength=5;inp.autocomplete='off';
+    var td=inp.parentNode,s=document.createElement('select'),o=document.createElement('option');
+    td.classList.add('tm');s.setAttribute('aria-label','Selecionar hora de 30 em 30 minutos');
+    o.value='';o.textContent='Hora';s.appendChild(o);
+    for(var m=0;m<1440;m+=30){o=document.createElement('option');o.value=o.textContent=p2(Math.floor(m/60))+':'+p2(m%60);s.appendChild(o)}
+    s.addEventListener('change',function(){
+      if(!s.value)return;inp.value=s.value;s.value='';
+      inp.dispatchEvent(new Event('input',{bubbles:true}));
+    });
+    td.appendChild(s);
+  }
+  function maskDate(v){
+    var d=String(v).replace(/\D/g,'').slice(0,8);
+    return d.length>4?d.slice(0,2)+'/'+d.slice(2,4)+'/'+d.slice(4):d.length>2?d.slice(0,2)+'/'+d.slice(2):d;
+  }
+  function enhanceDate(inp){
+    inp.type='text';inp.inputMode='numeric';inp.placeholder='dd/mm/aaaa';inp.maxLength=10;inp.autocomplete='off';
+    var box=inp.parentNode;
+    box=document.createElement('span');inp.parentNode.replaceChild(box,inp);box.appendChild(inp);
+    box.classList.add('dw');
+    var p=document.createElement('input');p.type='date';p.className='dp';p.tabIndex=-1;
+    p.setAttribute('aria-label','Abrir calendário');
+    if(inp.id==='data')p.setAttribute('data-keep','');
+    function pick(){
+      if(!p.value)return;var br=isoToBr(p.value);if(br===inp.value)return;
+      inp.value=br;inp.dispatchEvent(new Event('input',{bubbles:true}));
+    }
+    p.addEventListener('change',pick);p.addEventListener('input',pick);
+    p.addEventListener('click',function(){p.value=toIso(inp.value);try{if(p.showPicker)p.showPicker()}catch(e){}});
+    box.appendChild(p);
+  }
+  function rowCount(g){return $(g+'-rows').children.length}
+  function addRow(g){
+    var n=rowCount(g)+1,row=document.createElement('div');row.className='r3 '+g;
+    G[g].cols.forEach(function(c){
+      var box=document.createElement('div'),inp=document.createElement(c[2]?'input':'textarea');box.className='fld';
+      if(!c[2])inp.rows=1;
+      inp.id=g+n+'_'+c[0];
+      if(G[g].labels){var lb=document.createElement('label');lb.htmlFor=inp.id;lb.textContent=c[1];box.appendChild(lb)}
+      else inp.setAttribute('aria-label',G[g].name+' '+n+', '+c[1].toLowerCase());
+      box.appendChild(inp);row.appendChild(box);
+      if(c[2]==='date')enhanceDate(inp);
+    });
+    $(g+'-rows').appendChild(row);
+  }
+  function setRows(cnt){
+    Object.keys(G).forEach(function(g){
+      while(rowCount(g)<cnt[g])addRow(g);
+      while(rowCount(g)>cnt[g])$(g+'-rows').removeChild($(g+'-rows').lastChild);
+    });
+  }
+  var atas={},cur=null,pending={},cfg={url:API_URL,senha:''},connected=false,sending=false,timer=null,localNew={},deleting=false,blocked=false;
+  var HMAP={};buildCols(mins(60)).forEach(function(c){HMAP[c[1]]=c});
+  var KMAP={};Object.keys(HMAP).forEach(function(h){KMAP[HMAP[h][0]]=HMAP[h]});
+  var BASE=buildCols(mins()).map(function(c){return c[1]});
+
+  function setStatus(t,err){if(blocked&&!err)return;statusEl.textContent=t;statusEl.classList.toggle('err',!!err)}
+  function p2(n){return ('0'+n).slice(-2)}
+  function hhmm(){var d=new Date();return p2(d.getHours())+':'+p2(d.getMinutes())}
+  function nextSunday(){var d=new Date();d.setDate(d.getDate()+((7-d.getDay())%7));return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())}
+  function isoToBr(s){var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');return m?m[3]+'/'+m[2]+'/'+m[1]:(s||'')}
+  function toIso(v){
+    var s=String(v==null?'':v).trim(),m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s),y,mo,d;
+    if(m){y=+m[3];mo=+m[2];d=+m[1]}
+    else if((m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s))){y=+m[1];mo=+m[2];d=+m[3]}
+    else return '';
+    var t=new Date(Date.UTC(y,mo-1,d));
+    if(y<1900||t.getUTCFullYear()!==y||t.getUTCMonth()!==mo-1||t.getUTCDate()!==d)return '';
+    return y+'-'+p2(mo)+'-'+p2(d);
+  }
+  function toTime(v){
+    var s=String(v==null?'':v).trim(),d=/^(\d{1,2})(\d{2})?$/.exec(s);
+    var m=d?[0,d[1],d[2]||'00']:/^(\d{1,2})[:hH.](\d{2})/.exec(s);
+    return m&&+m[1]<24&&+m[2]<60?p2(+m[1])+':'+m[2]:'';
+  }
+  function newId(){var a='abcdefghijklmnopqrstuvwxyz0123456789',s='';for(var i=0;i<12;i++)s+=a[Math.floor(Math.random()*a.length)];return s}
+  function hasPending(){return Object.keys(pending).length>0}
+  function savePending(){try{localStorage.setItem(LS_PEND,JSON.stringify(pending))}catch(e){}}
+
+  function grow(el){el.style.height='auto';var h=el.scrollHeight;if(h>0)el.style.height=Math.max(28,h+1)+'px'}
+  function growNow(){[].forEach.call(paper.querySelectorAll('textarea'),grow)}
+  function growAll(){growNow();if(window.requestAnimationFrame)requestAnimationFrame(growNow);setTimeout(growNow,300)}
+  function kind(id){return KMAP[id]?KMAP[id][2]||'':''}
+  function isDate(id){return !!KMAP[id]&&KMAP[id][2]==='date'}
+  function setBlocked(on){
+    blocked=on;paper.classList.toggle('blocked',on);
+    [].forEach.call(paper.querySelectorAll('input,textarea,select,button'),function(el){if(el.id!=='data'&&!el.hasAttribute('data-keep'))el.disabled=on});
+  }
+  function fillForm(force){
+    if(force)blocked=false;
+    var f=(cur&&atas[cur])||{},pend=(cur&&pending[cur])||{};
+    var cnt=needed(f);
+    if(!force)Object.keys(G).forEach(function(g){cnt[g]=Math.max(cnt[g],rowCount(g))});
+    setRows(cnt);
+    [].forEach.call(paper.querySelectorAll('input,textarea'),function(el){
+      if(!force&&(document.activeElement===el||el.id in pend))return;
+      if(blocked&&el.id==='data')return;
+      var v=typeof f[el.id]==='string'?f[el.id]:'';
+      if(el.type==='checkbox'){el.checked=v==='Sim';return}
+      if(isDate(el.id))v=isoToBr(v);if(el.value!==v)el.value=v;
+    });
+    $('data2').textContent=isoToBr(f.data||'')||'____ / ____ / ________';
+    setBlocked(blocked);growAll();
+  }
+  function order(){
+    return Object.keys(atas).sort(function(x,y){
+      var a=atas[x].data||'',b=atas[y].data||'';return a===b?(x<y?1:-1):(a<b?1:-1);
+    });
+  }
+  function renderList(){
+    sel.textContent='';
+    var ids=order();
+    if(!ids.length){var e=document.createElement('option');e.value='';e.textContent='Nenhuma ata';sel.appendChild(e)}
+    ids.forEach(function(id){var o=document.createElement('option');o.value=id;o.textContent=atas[id].data?isoToBr(atas[id].data):'Sem data';sel.appendChild(o)});
+    if(cur)sel.value=cur;
+    sel.disabled=!connected||!ids.length;btnNew.disabled=!connected;btnDel.disabled=!connected||!cur;
+  }
+  function lockPaper(on){paper.inert=on;paper.style.opacity=on?'.55':''}
+
+  /* ---- servidor ---- */
+  function api(body,senha){
+    body.senha=senha==null?cfg.senha:senha;body.colunas=BASE;
+    return fetch(cfg.url,{method:'POST',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)})
+      .then(function(r){if(!r.ok)throw new Error('http');return r.json()})
+      .then(function(j){if(!j||!j.ok){var e=new Error((j&&j.erro)||'erro');e.server=true;throw e}return j});
+  }
+  function apply(list){
+    var next={},onServer={};
+    (Array.isArray(list)?list:[]).forEach(function(a){
+      if(!a||typeof a.id!=='string')return;onServer[a.id]=true;var f={},c=a.campos||{};
+      Object.keys(c).forEach(function(h){
+        var d=HMAP[h];if(!d)return;var v=String(c[h]);
+        v=d[2]==='date'?toIso(v):d[2]==='time'?toTime(v):v;
+        if(v)f[d[0]]=v;
+      });
+      next[a.id]=f;
+    });
+    Object.keys(pending).forEach(function(id){
+      if(!next[id])next[id]={};
+      Object.keys(pending[id]).forEach(function(k){if(pending[id][k])next[id][k]=pending[id][k];else delete next[id][k]});
+    });
+    Object.keys(localNew).forEach(function(id){
+      if(onServer[id])delete localNew[id];else if(!next[id]&&atas[id])next[id]=atas[id];
+    });
+    atas=next;
+    if(cur&&!atas[cur])cur=null;
+    if(!cur)cur=order()[0]||null;
+    renderList();fillForm(false);
+  }
+  function fail(e,what){
+    if(e&&e.server&&e.message==='senha'){connected=false;lockPaper(true);renderList();showCfg('Senha incorreta. Digite a senha do Bispado.');setStatus('Sem conexão: senha incorreta.');return true}
+    setStatus(what+' Verifique a internet; vou tentar de novo.');return false;
+  }
+  function refresh(){
+    if(!connected||sending||hasPending()||document.hidden)return;
+    api({acao:'listar'}).then(function(j){if(!sending&&!hasPending()){apply(j.atas);setStatus('Sincronizado às '+hhmm()+'. As alterações são gravadas sozinhas.')}},function(e){fail(e,'Não foi possível atualizar.')});
+  }
+  function schedule(ms){clearTimeout(timer);timer=setTimeout(flush,ms==null?1200:ms)}
+  function flush(){
+    clearTimeout(timer);
+    if(!connected||!hasPending())return;
+    if(sending||deleting){schedule(400);return}
+    var id=Object.keys(pending)[0],snap=Object.assign({},pending[id]),campos={};
+    Object.keys(snap).forEach(function(k){var d=KMAP[k];if(d)campos[d[1]]=d[2]==='date'?isoToBr(snap[k]):snap[k]});
+    sending=true;setStatus('Gravando…');
+    api({acao:'salvar',id:id,campos:campos}).then(function(j){
+      sending=false;
+      var p=pending[id]||{};
+      Object.keys(snap).forEach(function(k){if(p[k]===snap[k])delete p[k]});
+      if(!Object.keys(p).length)delete pending[id];
+      savePending();apply(j.atas);
+      if(hasPending())schedule(200);else setStatus('Gravado na planilha às '+hhmm()+'.');
+    },function(e){
+      sending=false;
+      if(!fail(e,'Não foi possível gravar.'))schedule(6000);
+    });
+  }
+
+  /* ---- conexão ---- */
+  function showCfg(msg){
+    cfgBox.hidden=false;cfgMsg.textContent=msg||'';
+    $('cfg-url-row').hidden=!!API_URL;cfgUrl.value=cfg.url||'';cfgPass.value=cfg.senha||'';
+  }
+  function connect(){
+    var url=(API_URL||cfgUrl.value||'').trim(),senha=cfgPass.value;
+    if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)){cfgMsg.textContent='O endereço deve ser o do App da Web, no formato https://script.google.com/macros/s/…/exec';return}
+    if(!senha){cfgMsg.textContent='Digite a senha do Bispado.';return}
+    cfg={url:url,senha:senha};cfgGo.disabled=true;cfgMsg.textContent='Conectando…';setStatus('Conectando…');
+    api({acao:'listar'}).then(function(j){
+      cfgGo.disabled=false;connected=true;cfgBox.hidden=true;lockPaper(false);
+      try{localStorage.setItem(LS_CFG,JSON.stringify(cfg))}catch(e){}
+      apply(j.atas);
+      if(hasPending())schedule(0);
+      else setStatus(Object.keys(atas).length?'Conectado à planilha. As alterações são gravadas sozinhas.':'Conectado. Toque em Nova ata para criar a primeira.');
+    },function(e){
+      cfgGo.disabled=false;
+      var m=e&&e.server&&e.message==='senha'?'Senha incorreta.':'Não foi possível conectar. Confira o endereço, a internet e se o App da Web foi implantado com acesso "Qualquer pessoa".';
+      cfgMsg.textContent=m;setStatus('Sem conexão com a planilha.');
+    });
+  }
+  cfgGo.addEventListener('click',connect);
+  cfgPass.addEventListener('keydown',function(ev){if(ev.key==='Enter')connect()});
+  btnCfg.addEventListener('click',function(){if(cfgBox.hidden)showCfg('');else if(connected)cfgBox.hidden=true});
+
+  /* ---- edição ---- */
+  paper.addEventListener('input',function(ev){
+    var el=ev.target;if(!el||(el.tagName!=='INPUT'&&el.tagName!=='TEXTAREA')||!el.id||!connected)return;
+    if(el.tagName==='TEXTAREA'){if(kind(el.id)!=='long'&&/[\r\n]/.test(el.value))el.value=el.value.replace(/\s*[\r\n]+\s*/g,' ');grow(el)}
+    var val=el.type==='checkbox'?(el.checked?'Sim':''):el.value;
+    if(isDate(el.id)){
+      var mk=maskDate(el.value);if(mk!==el.value)el.value=mk;
+      val=toIso(mk);
+      if(mk&&!val){
+        if(mk.length===10)setStatus('Data inválida: '+mk+'. Use o formato dd/mm/aaaa.',true);
+        return;
+      }
+    }
+    if(el.id==='data'){
+      var dup=!!val&&Object.keys(atas).some(function(id){return id!==cur&&atas[id].data===val});
+      if(dup){
+        setBlocked(true);
+        setStatus('Já existe uma ata em '+isoToBr(val)+'. A edição está bloqueada: escolha outra data ou abra essa ata em "Ata de".',true);
+        return;
+      }
+      if(blocked)setBlocked(false);
+    }
+    if(!cur){cur=newId();atas[cur]={};localNew[cur]=true}
+    var f=atas[cur];if(val)f[el.id]=val;else delete f[el.id];
+    (pending[cur]=pending[cur]||{})[el.id]=val;savePending();
+    if(el.id==='data'){renderList();$('data2').textContent=isoToBr(val)||'____ / ____ / ________'}
+    setStatus('Gravando…');schedule();
+  });
+  paper.addEventListener('keydown',function(ev){if(ev.key==='Enter'&&ev.target.tagName==='TEXTAREA'&&kind(ev.target.id)!=='long')ev.preventDefault()});
+  ['resize','orientationchange','pageshow','load'].forEach(function(n){window.addEventListener(n,growAll)});
+  paper.addEventListener('focusout',function(ev){
+    var el=ev.target;
+    if(el.tagName==='TEXTAREA')grow(el);
+    if(el.id&&isDate(el.id)&&el.value&&!toIso(el.value)&&!(blocked&&el.id==='data')){
+      var f=(cur&&atas[cur])||{};el.value=isoToBr(f[el.id]||'');
+      setStatus('Data incompleta ou inválida; o campo voltou ao valor anterior. Use dd/mm/aaaa.',true);
+    }
+  });
+  paper.addEventListener('change',function(ev){
+    var el=ev.target;if(!el||el.tagName!=='INPUT'||kind(el.id)!=='time'||!el.value)return;
+    var t=toTime(el.value);
+    if(t&&t!==el.value){el.value=t;el.dispatchEvent(new Event('input',{bubbles:true}))}
+  });
+  paper.addEventListener('click',function(ev){
+    var b=ev.target.closest?ev.target.closest('button[data-add]'):null;if(!b)return;
+    var g=b.getAttribute('data-add');if(rowCount(g)>=60)return;
+    addRow(g);var first=$(g+rowCount(g)+'_'+G[g].cols[0][0]);if(first)first.focus();
+  });
+  sel.addEventListener('change',function(){
+    if(!sel.value)return;
+    if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+    cur=sel.value;fillForm(true);renderList();setStatus('Ata '+(atas[cur]&&atas[cur].data?'de '+isoToBr(atas[cur].data):'sem data')+' aberta.');
+  });
+  btnNew.addEventListener('click',function(){
+    if(!connected)return;
+    if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+    cur=newId();atas[cur]={};localNew[cur]=true;
+    renderList();fillForm(true);setStatus('Nova ata em branco. Escolha a data para começar.');
+  });
+  var dlg=$('del'),delPass=$('del-pass'),delMsg=$('del-msg'),delGo=$('del-go'),delId=null;
+  function closeDel(){dlg.hidden=true;delId=null;delPass.value='';delGo.disabled=false}
+  btnDel.addEventListener('click',function(){
+    if(!connected||!cur)return;
+    delId=cur;
+    $('del-text').textContent='Excluir a ata '+(atas[cur].data?'de '+isoToBr(atas[cur].data):'sem data')+'? Ela será apagada da planilha para todo o Bispado e não poderá ser recuperada.';
+    delMsg.textContent='';delPass.value='';dlg.hidden=false;delPass.focus();
+  });
+  function doDelete(){
+    var id=delId,senha=delPass.value;if(!id)return;
+    if(!senha){delMsg.textContent='Digite a senha do Bispado para confirmar.';return}
+    delGo.disabled=true;delMsg.textContent='Excluindo…';
+    if(sending){setTimeout(doDelete,300);return}
+    deleting=true;clearTimeout(timer);
+    api({acao:'excluir',id:id},senha).then(function(j){
+      deleting=false;delete pending[id];savePending();delete localNew[id];delete atas[id];
+      if(cur===id)cur=null;
+      closeDel();apply(j.atas);fillForm(true);setStatus('Ata excluída da planilha.');
+      if(hasPending())schedule(0);
+    },function(e){
+      deleting=false;delGo.disabled=false;
+      delMsg.textContent=e&&e.server&&e.message==='senha'?'Senha incorreta. A ata não foi excluída.':'Não foi possível excluir. Verifique a internet e tente de novo.';
+      if(hasPending())schedule(0);
+    });
+  }
+  delGo.addEventListener('click',doDelete);
+  $('del-cancel').addEventListener('click',closeDel);
+  delPass.addEventListener('keydown',function(ev){if(ev.key==='Enter')doDelete();if(ev.key==='Escape')closeDel()});
+  dlg.addEventListener('click',function(ev){if(ev.target===dlg&&!delGo.disabled)closeDel()});
+
+  setInterval(refresh,20000);
+  document.addEventListener('visibilitychange',refresh);
+  window.addEventListener('online',function(){if(hasPending())schedule(0);else refresh()});
+
+  [].forEach.call(paper.querySelectorAll('input[type=time]'),enhance);
+  [].forEach.call(paper.querySelectorAll('input[type=date]'),enhanceDate);
+  try{var p=JSON.parse(localStorage.getItem(LS_PEND)||'{}');if(p&&typeof p==='object'&&!Array.isArray(p))pending=p}catch(e){}
+  try{var c=JSON.parse(localStorage.getItem(LS_CFG)||'null');if(c&&c.senha)cfg={url:API_URL||c.url||'',senha:c.senha}}catch(e){}
+  lockPaper(true);renderList();fillForm(true);
+  showCfg('');
+  if(cfg.url&&cfg.senha){cfgBox.hidden=true;connect()}
+  else setStatus('Informe a conexão com a planilha para começar.');
+})();
+</script>
+</body>
+</html>
